@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Never together</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Never together</h1>
+<p>A list of shopping baskets, and nobody says which shop they come from. The program finds the shops from the baskets alone,
+starting from products that almost never lie in one basket. Then it can tell real rivals from products that are just not sold in
+the same place.</p>
+<p class="small">These baskets are made up, so that the truth is known. Five pairs of rivals (one is bought instead of the other) and five
+pairs of friends are planted in them.</p>
+
+<div class="controls">
+  <label>Shops
+    <select id="shops">
+      <option value="1">1</option>
+      <option value="2">2</option>
+      <option value="3">3</option>
+      <option value="4">4</option>
+    </select>
+  </label>
+  <label><span>Baskets <output id="baskets-value" for="baskets"></output></span>
+    <input id="baskets" type="range" min="0" max="3" step="1">
+  </label>
+  <label>Tastes
+    <select id="tastes">
+      <option value="none">none</option>
+      <option value="normal">normal</option>
+      <option value="strong">strong</option>
+    </select>
+  </label>
+  <button id="new" type="button">New baskets</button>
+</div>
+
+<div class="buttons">
+  <button id="find" type="button" class="main-button">Find the shops</button>
+  <button id="take" type="button">Take the shops into account</button>
+  <button id="truth" type="button">Show the truth</button>
+  <button id="again" type="button">Start again</button>
+</div>
+
+<div id="story" role="status" aria-live="polite">
+  <p id="message"></p>
+  <p id="friends"></p>
+  <p id="rivals"></p>
+  <p id="score"></p>
+</div>
+
+<figure>
+  <canvas id="square" tabindex="0" role="img" aria-label="The square of all pairs of products"></canvas>
+  <div class="legend" aria-hidden="true">
+    <span class="bar"></span>
+    <span class="words-of-bar"><span>8 times less</span><span>as chance says</span><span>8 times more</span></span>
+  </div>
+  <figcaption>
+    <p id="cell" role="status" aria-live="polite"></p>
+    <p class="small">Each small square is one pair of products. Point at it, or use the arrow keys, to read it. Its colour says how
+    often the two lie in one basket, compared with chance. <span id="marks" hidden>A ring marks a planted pair of rivals, a dot a
+    planted pair of friends.</span></p>
+  </figcaption>
+</figure>
+
+<ul id="cuts" class="small" aria-label="The cuts that were tried"></ul>
+
+<section>
+  <h2>How it works</h2>
+  <p>Baskets from different shops give themselves away: some products sell well and yet almost never meet. The program cuts the
+  baskets in two, starting from such a pair, keeps the cut only if each side has products that almost nobody else buys, and then
+  cuts each part again. With the shops known, it asks inside each shop how often two products would meet by chance, and adds these
+  numbers up.</p>
+  <p class="small">A "shop" here is a group of baskets. In real data it could as well be a region or a warehouse.</p>
+  <details>
+    <summary>Read more: chance, and the rule for a cut</summary>
+    <p>P(product i is in basket b) = x<sub>i</sub> y<sub>b</sub> / (1 + x<sub>i</sub> y<sub>b</sub>)</p>
+    <p>expected(i, j) = sum over all baskets of P<sub>ib</sub> P<sub>jb</sub> &minus; Q<sub>ib</sub> Q<sub>jb</sub> / R<sub>b</sub>,
+    with Q = P (1 &minus; P) and R<sub>b</sub> the sum of Q<sub>kb</sub> over all products k</p>
+    <p>The numbers x (one for each product) and y (one for each size of basket) are chosen so that every product keeps its sales
+    and every basket its size. So a popular pair, or large baskets, do not look like friends. The part with Q is there because
+    the products of a basket compete for its places. With shops, the same is done inside each shop, each basket counted by the
+    share that belongs to the shop, and the shops are added.</p>
+    <p>Two products are called friends if they meet more than twice as often as expected, and rivals (they avoid each other) if they
+    meet less than a fifth as often, and in both cases only if luck alone would hardly ever do that: the limit is 0.01 divided
+    by the 1,770 pairs.</p>
+    <p>The rule for a cut: a product belongs to one side if at least 99% of its sales are there (judged are products sold at
+    least 30 times and expected at least 10 times on the smaller side). The cut is kept if each side has at least 3 such products,
+    and together they are at least 15% of the judged ones. Parts with fewer than 200 baskets are not cut. Up to six pairs that almost
+    never meet and two random splits are tried as starts, and the one with the most such products wins.</p>
+    <p id="tried"></p>
+  </details>
+</section>
+
+<footer class="small">Everything is calculated on your computer. Nothing is loaded from the network.</footer>
+</main>
+<script src="baskets.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

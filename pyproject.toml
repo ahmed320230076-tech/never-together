@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "never-together"
+version = "0.1.0"
+description = "What shopping baskets never contain together, and what that gives away"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+dependencies = ["numpy>=1.25", "scipy>=1.11"]
+
+[project.optional-dependencies]
+dev = ["matplotlib", "pytest", "ruff"]
+experiments = ["matplotlib", "scikit-learn"]
+
+[project.scripts]
+nevertogether = "nevertogether.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "experiments"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["src", "experiments"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["B905"]

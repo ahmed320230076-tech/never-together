@@ -1,0 +1,16 @@
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+results_quick/
+_cache/
+node_modules/
+# the real data is read from a folder you name and never belongs here
+order_products*.csv
+products.csv
+pairs.csv

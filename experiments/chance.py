@@ -5,7 +5,7 @@ baskets exchange products that they do not share, again and again. So the number
 a pair is what chance gives, and the expected number should be its mean.
 
 `plain` is the expected number without its correction: as if the products of one basket did not
-compete for its places.
+compete for its places. A basket of one product holds no pair and counts in neither.
 """
 
 from functools import lru_cache
@@ -82,7 +82,7 @@ def tables(data, seed, B):
     model = fit(B)
     fair = expected(model, top)[i, j]
     P = model.table(top)
-    plain = ((P * model.counts) @ P.T)[i, j]
+    plain = ((P * np.where(model.sizes > 1, model.counts, 0)) @ P.T)[i, j]
     n = sales(B)[top]
     usual = n[i] * n[j] / B.shape[0]
     ways = []

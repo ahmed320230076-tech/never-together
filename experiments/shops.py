@@ -2,14 +2,18 @@
 
 The finder runs on all baskets, on halves of them and on small parts, and with other rules. What
 it learned is tried on baskets it did not see: a basket should not hold own products of two shops.
-Every cut that was tried, accepted or not, is tried on new baskets in the same way.
+Every cut that was tried, accepted or not, is tried on new baskets in the same way. As a control,
+baskets in which nothing goes together are cut by force: what does a worthless cut score?
+
+Then: what kind of baskets does each shop have, and in which aisles are its own products? And a
+best-seller is hidden from the finder, to see in which shops it turns up again.
 """
 
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
-from chance import the_baskets
-from common import halves
+from chance import shuffled, the_baskets
+from common import aisles, halves, median
 from nevertogether.baskets import popular, sales
 from nevertogether.shops import (
     FEWEST_OWN,
@@ -35,6 +39,9 @@ FILES = {
     ),
     "agreement.csv": "setting seed own_first own_second both same_shop".split(),
     "own_products.csv": "shop rank product sales".split(),
+    "shop_facts.csv": "shop baskets median_products one_product own no_own".split(),
+    "aisles.csv": "aisle judged shop own".split(),
+    "hidden.csv": "product shops shop baskets held".split(),
 }
 RULES = {
     "halves": {},
@@ -43,14 +50,21 @@ RULES = {
     "sensitive": {"fewest": 5, "share": 0.05},
 }
 PARTS = {"25%": 0.25, "10%": 0.10, "5%": 0.05}
-WITH_CUTS = ("all", "halves")
+WITH_CUTS = ("all", "halves", "shuffled")
 SEEDS = 5
 NAMED = 5  # own products of each shop that are named
+HIDDEN, QUICK_HIDDEN = 40, 4  # best-sellers that are hidden, one at a time
+RARE = 0.001  # a shop that has a hidden product in a smaller share of its baskets hardly sells it
 
 
 def jobs(quick):
     seeds = range(1 if quick else SEEDS)
-    return [("all", 0), *((setting, seed) for setting in (*RULES, *PARTS) for seed in seeds)]
+    ranks = range(QUICK_HIDDEN if quick else HIDDEN)
+    return [
+        ("all", 0),
+        *((setting, seed) for setting in (*RULES, *PARTS, "shuffled") for seed in seeds),
+        *(("hidden", rank) for rank in ranks),  # the seed is the place among the best-sellers
+    ]
 
 
 def samples(B, setting, seed):
@@ -151,9 +165,69 @@ def named(B, names, owner):
     ]
 
 
-def run(setting, seed, quick):
-    B, names = the_baskets(quick)
-    files = {file: [] for file in FILES}
+def forced_cut(B, seed):
+    """cuts.csv: shuffle both halves, take the best first cut although it is refused."""
+    direction = 2 * seed
+    learn, new = (shuffled(part, seed) for part in halves(B, direction))
+    rows = [row for row in cut_rows(learn, new) if row[0] == ""]  # the first cut only
+    return [("shuffled", seed, direction, *row) for row in rows]
+
+
+def shop_facts(B, shop, owner, shops):
+    """shop_facts.csv: what kind of baskets each shop has. `shop`: the shop of every basket."""
+    size = np.diff(B.indptr)
+    without = B @ (owner >= 0).astype(np.float32) == 0  # no own product of any shop
+    rows = []
+    for k in range(shops):
+        here = shop == k
+        one = float(np.mean(size[here] == 1)) if here.any() else None
+        counts = (int(np.sum(owner == k)), int(np.sum(here & without)))
+        rows.append((k, int(here.sum()), median(size[here]), one, *counts))
+    return rows
+
+
+def aisle_rows(B, aisle, shop, owner, shops):
+    """aisles.csv: for every aisle the products that could have been own, and the own ones."""
+    judged = np.zeros(B.shape[1], bool)
+    for k in range(shops):
+        judged |= own_products(B, shop == k)[0]  # sells enough to be judged for some shop
+    rows = []
+    for number in sorted({a for a in aisle if a.isdigit()}, key=int):  # only numbers get out
+        here = aisle == number
+        rows += [
+            (int(number), int(np.sum(here & judged)), k, int(np.sum(here & (owner == k))))
+            for k in range(shops)
+        ]
+    return rows
+
+
+def hidden(B, names, rank):
+    """hidden.csv: find the shops without one best-seller, then see which of them sells it.
+
+    The shops are found in one half of the baskets and the other half is placed in them, both
+    without the product. A basket that holds nothing else cannot be placed and is not counted.
+    """
+    best = popular(B, HIDDEN)
+    if rank >= len(best):
+        return []
+    product = best[rank]
+    rest = np.setdiff1d(np.arange(B.shape[1]), [product])
+    learn, new = halves(B, 0)
+    found = find_shops(learn[:, rest])
+    others = new[:, rest]
+    shop = place(found, others).argmax(axis=1)
+    placed = np.diff(others.indptr) > 0
+    holds = new[:, [product]].toarray().ravel() > 0
+    rows = []
+    for k in range(len(found.shares)):  # the largest shop first
+        here = placed & (shop == k)
+        counts = (int(here.sum()), int(np.sum(here & holds)))
+        rows.append((names[product], len(found.shares), k, *counts))
+    return rows
+
+
+def finder_runs(B, names, setting, seed, files):
+    """Add to `files` what the finder finds in the baskets of one job."""
     owners = []
     for direction, learn, new in samples(B, setting, seed):
         found = find_shops(learn, **RULES.get(setting, {}))
@@ -171,6 +245,21 @@ def run(setting, seed, quick):
             files["cuts.csv"] += [(*same, *row) for row in cut_rows(learn, new)]
         if setting == "all":
             files["own_products.csv"] = named(learn, names, owner)
+            shop = place(found, learn).argmax(axis=1)
+            what = (shop, owner, len(found.shares))
+            files["shop_facts.csv"] = shop_facts(learn, *what)
+            files["aisles.csv"] = aisle_rows(learn, aisles(names), *what)
     if len(owners) == 2:
         files["agreement.csv"] = [(setting, seed, *agreement(*owners))]
+
+
+def run(setting, seed, quick):
+    B, names = the_baskets(quick)
+    files = {file: [] for file in FILES}
+    if setting == "hidden":
+        files["hidden.csv"] = hidden(B, names, seed)
+    elif setting == "shuffled":
+        files["cuts.csv"] = forced_cut(B, seed)
+    else:
+        finder_runs(B, names, setting, seed, files)
     return files

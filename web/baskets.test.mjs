@@ -346,6 +346,19 @@ describe("finding the shops", () => {
     }
   });
 
+  test("in the page's baskets the shops explain most pairs that looked like friends", () => {
+    for (const shops of [2, 3, 4]) {
+      for (let seed = 1; seed <= 3; seed++) {
+        const market = N.makeMarket({ seed, shops, baskets: 4000, tastes: "normal" });
+        const found = N.findShops(market);
+        const inShops = N.expectedWithShops(market, found.shares, found.k);
+        const looked = N.judge(N.together(market), N.expected(N.fit(market)), inShops).filter((pair) => pair.before === 1);
+        const gone = looked.filter((pair) => pair.after !== 1).length;
+        assert.ok(gone > looked.length / 2, `${shops} shops, seed ${seed}: ${gone} of ${looked.length}`);
+      }
+    }
+  });
+
   test("the same seed gives the same page, another seed another one", () => {
     const make = (seed) => N.makeMarket({ seed, shops: 3, baskets: 2000, tastes: "normal" });
     assert.deepEqual(make(3), make(3));

@@ -89,6 +89,13 @@ describe("the page in a browser", { skip: browser ? false : missing, timeout: 12
     assert.deepEqual(errors, []);
   });
 
+  test("the last words speak of the made-up baskets of this page, and then of the real orders", async () => {
+    await go();
+    const words = await run(`[...document.querySelectorAll("section > p")].at(-1).textContent.replace(/\\s+/g, " ")`);
+    assert.equal(words, "In the made-up baskets of this page, the shops explain most pairs that looked like friends. " +
+      "In the real orders of the README it is different: there the shops explain most of what never meets, but few of the friends.");
+  });
+
   const sayPair = (row, column, chance = main.plain, how = "expected by chance") => {
     const [i, j] = [main.order[row], main.order[column]];
     const E = chance[i * 60 + j];

@@ -7,7 +7,7 @@ import numpy as np
 from .baskets import popular, sales
 from .market import right_share
 from .pairs import least_expected
-from .shops import place
+from .shops import FEWEST_PRODUCTS, SMALLEST_PART, place, small_baskets
 
 # For each side of first sight: the first sentence, the kind of a pair that stays, the kind of the
 # other side, the kind that the shops explain and the words for it.
@@ -59,6 +59,11 @@ def size_lines(data):
 
 def shop_lines(data, shops, examples=5):
     if len(shops.shares) == 1:
+        if data.B.shape[0] >= SMALLEST_PART and small_baskets(data.B[:, shops.columns]):
+            return [
+                "No shops were looked for: the baskets hold fewer than "
+                f"{FEWEST_PRODUCTS} products on average."
+            ]
         return ["The baskets do not fall into shops."]
     lines = [f"{len(shops.shares)} shops, found from the baskets alone."]
     lines.append("(A shop here may also be a region or a warehouse.)")
@@ -157,6 +162,9 @@ def pair_lines(data, shops, table, top, show):
     expected = table["with_shops"] if several else table["expected"]
     judged = np.any(table["kind"] != "neither")
     most = table["expected"].max()
+    if np.diff(data.B.indptr).max() < 2:
+        lines.append("Warning: no pair can be judged: no basket holds two products.")
+        return lines
     if not judged and most < least_expected(pairs):
         lines.append(
             "Warning: no pair can be judged: even the most popular pair is expected only "

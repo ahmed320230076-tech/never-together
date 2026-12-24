@@ -212,6 +212,33 @@ def test_very_few_baskets_are_one_shop():
     assert len(shops.shares) == 1 and shops.tree == []
 
 
+def two_hand_made_shops(seed=0):
+    """400 baskets in each of two shops of 12 products, 3 products in every basket."""
+    rng = np.random.default_rng(seed)
+    return [
+        (12 * shop + rng.choice(12, 3, replace=False)).tolist()
+        for shop in (0, 1)
+        for _ in range(400)
+    ]
+
+
+def test_a_part_is_cut_from_3_products_in_a_basket_on_average():
+    lists = two_hand_made_shops()
+    assert len(find_shops(from_lists(lists, 24)).shares) == 2
+    lists[0] = lists[0][:2]  # one product less: just under 3 on average
+    shops = find_shops(from_lists(lists, 24))
+    assert len(shops.shares) == 1 and shops.tree == []
+
+
+@pytest.mark.parametrize("products", [30, 100, 200])
+def test_baskets_with_one_product_do_not_make_shops(products):
+    rng = np.random.default_rng(0)
+    often = 1 / (rng.permutation(products) + 5)
+    items = rng.choice(products, 4000, p=often / often.sum())
+    shops = find_shops(from_lists([[int(i)] for i in items], products))
+    assert len(shops.shares) == 1 and shops.tree == []
+
+
 def test_start_pairs_begin_with_the_largest_expected_number():
     # Eight pairs of products that never meet, each pair sold less than the one before.
     rng = np.random.default_rng(0)

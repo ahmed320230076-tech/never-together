@@ -6,13 +6,18 @@ The sign of two shops is that each side sells products the other one (almost) ne
 1. Cut the baskets in two: a mixture of two groups (EM; a latent class model). It is started
    from a pair of products that should be together often and never are, and twice at random.
 2. Count the "own" products of each side: 99 % of the sales on that side.
-3. Keep the cut with the most own products. Accept it if both sides have at least 10 of them and
-   together they are at least 15 % of the products that sell enough to be judged.
+3. Keep the best start: one with at least 10 own products on each side goes before one without,
+   whatever their sum; among equals, the one with the most own products. Accept it if both sides
+   have at least 10 of them and together they are at least 15 % of the products that sell enough
+   to be judged.
 4. Cut each part again. The number of shops is never chosen.
 
 Three or more groups are never fitted from a random start: such a fit finds tastes, not shops.
-A cut of baskets without any structure can still invent a few own products (the side of a basket
-is partly decided by the products it then "owns"). The limit of 15 % is far above that.
+A cut of baskets without any structure can still invent own products (the side of a basket is
+partly decided by the products it then "owns"). With baskets of 3 products or more the two rules
+of step 3 held it off in made-up baskets without shops; with smaller baskets they did not (with
+one product in every basket, up to 11 shops came out of nothing). So a part whose baskets hold
+fewer than 3 products on average is not cut.
 """
 
 from dataclasses import dataclass
@@ -26,6 +31,7 @@ SMOOTH = 20  # pseudo-sales, spread like all sales, so that no probability is 0
 RANDOM_STARTS = 2
 FINAL_ROUNDS = 10
 SMALLEST_PART = 200  # baskets; smaller parts are not cut
+FEWEST_PRODUCTS = 3  # a part whose baskets hold fewer on average is not cut
 FEWEST_OWN = 10  # own products needed on both sides of a cut
 OWN_SHARE = 0.15  # of the judged products, both sides together
 
@@ -155,10 +161,15 @@ def best_cut(X, fewest=FEWEST_OWN, share=OWN_SHARE, kinds=("pair", "random")):
     return side, Cut("", X.shape[0], candidates, judged, own, bool(accepted))
 
 
+def small_baskets(X):
+    """Do these baskets hold too few products to be cut? See FEWEST_PRODUCTS."""
+    return X.nnz < FEWEST_PRODUCTS * X.shape[0]
+
+
 def _divide(B, index, path, parts, tree, **rule):
     """Cut the baskets `index` as long as cuts are accepted; collect the parts that are left."""
-    if len(index) >= SMALLEST_PART:
-        side, cut = best_cut(B[index], **rule)
+    if len(index) >= SMALLEST_PART and not small_baskets(X := B[index]):
+        side, cut = best_cut(X, **rule)
         cut.path = path
         tree.append(cut)
         if cut.accepted:

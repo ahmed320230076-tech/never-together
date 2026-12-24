@@ -39,6 +39,75 @@ def test_names(tmp_path):
     assert data.products == ['5" nail', "Brown bread", "c"]
 
 
+def named(tmp_path, names_text, product="product_id", orders=GOOD):
+    """(names of the products, notes) with this text as the file of names."""
+    names = write(tmp_path, names_text, "names.csv")
+    data = read(write(tmp_path, orders), "order_id", product, names)
+    return data.products, data.notes, str(names)
+
+
+@pytest.mark.parametrize(
+    "text, titles",
+    [
+        # a column of row numbers in front: the ids are in the column titled like --product
+        ("row,product_id,name\n1,c,See\n2,a,Ay\n3,b,Bee\n", ("product_id", "name")),
+        (
+            "product_id,aisle,Product NAME\na,1,Ay\nb,1,Bee\nc,2,See\n",
+            ("product_id", "Product NAME"),
+        ),
+        ("name,product_id\nAy,a\nBee,b\nSee,c\n", ("product_id", "name")),
+        ("id,what,aisle\na,Ay,1\nb,Bee,1\nc,See,2\n", ("id", "what")),  # no "name": the next one
+        ("label,product_id\nAy,a\nBee,b\nSee,c\n", ("product_id", "label")),  # the ids come last
+        ("x,product_id,y\n1,a,Ay\n1,b,Bee\n1,c,See\n", ("product_id", "y")),
+    ],
+)
+def test_which_columns_of_the_names_are_taken(tmp_path, text, titles):
+    products, notes, path = named(tmp_path, text)
+    assert products == ["Ay", "Bee", "See"]
+    assert notes == (
+        f"Names from '{path}': ids from the column '{titles[0]}', names from '{titles[1]}'.",
+    )
+
+
+@pytest.mark.parametrize(
+    "text, of_id, of_name",
+    [
+        ("name,id\nAy,a\nBee,b\nSee,c\n", "name", "id"),  # ids and names the other way round
+        ("id,name\n1.0,Ay\n2.0,Bee\n3.0,See\n", "id", "name"),  # ids written another way
+        ("id,name\na,\nb, \nc,\n", "id", "name"),
+    ],
+)
+def test_no_product_gets_a_name(tmp_path, text, of_id, of_name):
+    with pytest.raises(Problem) as caught:
+        named(tmp_path, text)
+    words = str(caught.value)
+    assert words.startswith("no product of the orders gets a name from '") and "\n" not in words
+    assert f"with '{of_id}' taken as the column of the ids and '{of_name}' as the" in words
+
+
+def test_some_products_get_no_name(tmp_path):
+    products, notes, path = named(tmp_path, "id,name\na,Ay\nb,\n")
+    assert products == ["Ay", "b", "c"]
+    assert notes[1:] == (
+        f"Warning: 2 of 3 products have no name in '{path}' and are shown by their id.",
+    )
+    _, notes, path = named(tmp_path, "id,name\na,Ay\nb,Bee\n")
+    assert notes[1] == f"Warning: 1 of 3 products has no name in '{path}' and is shown by its id."
+    orders = "order_id,product_id\n" + "".join(f"1,{i}\n" for i in range(3160))
+    text = "id,name\n" + "".join(f"{i},n{i}\n" for i in range(3148))
+    _, notes, path = named(tmp_path, text, orders=orders)
+    assert notes[1].startswith("Warning: 12 of 3,160 products have no name in '")
+
+
+def test_without_names_there_is_nothing_to_say(tmp_path):
+    assert read(write(tmp_path, GOOD), "order_id", "product_id").notes == ()
+
+
+def test_two_columns_called_like_the_product_in_the_names(tmp_path):
+    with pytest.raises(Problem, match="two columns are called 'product_id'"):
+        named(tmp_path, "product_id,product_id,name\na,a,Ay\n")
+
+
 def test_two_products_with_the_same_name_can_be_told_apart(tmp_path):
     names = write(tmp_path, "id,name\na,Milk\nb,Milk\nc,Tea\n", "names.csv")
     data = read(write(tmp_path, GOOD), "order_id", "product_id", names)

@@ -7,6 +7,10 @@ The file has one line for each product in a basket, for example
     17,9
 
 The matrix has one row for each basket and one column for each product.
+
+A second file may give the products names. Its column of ids is the one titled like the product
+column of the first file, else its first column; its column of names is the first other column
+with "name" in the title, else the one after the ids (the first other one, if the ids come last).
 """
 
 import csv
@@ -29,6 +33,7 @@ class Baskets:
     B: sparse.csr_matrix  # baskets x products, 1.0 where the product is in the basket (float32)
     products: list  # the name shown for each column
     orders: list  # the id of each basket
+    notes: tuple = ()  # lines to tell the user how the files were read
 
 
 def matrix(rows, columns, shape):
@@ -103,30 +108,60 @@ def _read_places(path, basket, product):
     return list(orders), list(products), rows, columns
 
 
-def _read_names(path, ids):
-    """{product id: name} from the first two columns of a second file."""
+def _name_columns(header, path, product):
+    """(column of the ids, column of the names) in the file with the names."""
+    if len(header) < 2:
+        raise Problem(f"'{path}' needs two columns: product id and name")
+    ident = _position(header, product) if product in header else 0
+    others = [k for k in range(len(header)) if k != ident]
+    named = [k for k in others if "name" in header[k].lower()]
+    if named:
+        return ident, named[0]
+    return ident, ident + 1 if ident + 1 < len(header) else others[0]
+
+
+def _read_names(path, ids, product):
+    """({product id: name}, the titles of the two columns that were taken) from a second file."""
     names = {}
     with _open_csv(path) as reader:
         header = _header(reader, path)
-        if len(header) < 2:
-            raise Problem(f"'{path}' needs two columns: product id and name")
-        if header[0] in ids:
+        ident, name = _name_columns(header, path, product)
+        if header[ident] != product and header[ident] in ids:
             raise Problem(
-                f"the first line of '{path}' must hold the column names, but '{header[0]}' is "
+                f"the first line of '{path}' must hold the column names, but '{header[ident]}' is "
                 "a product id"
             )
         for row in reader:
             if not row:
                 continue
-            if len(row) < 2:
+            if len(row) <= name:
                 raise Problem(f"line {reader.line_num} of '{path}': the name is missing")
-            item = row[0].strip()
+            item = row[ident].strip() if ident < len(row) else ""
             if not item:
                 raise Problem(f"line {reader.line_num} of '{path}': the product id is empty")
             if item in names:
                 raise Problem(f"line {reader.line_num} of '{path}': the id '{item}' appears twice")
-            names[item] = " ".join(row[1].split())  # no line breaks inside a printed name
-    return names
+            names[item] = " ".join(row[name].split())  # no line breaks inside a printed name
+    return names, (header[ident], header[name])
+
+
+def _names_for(path, ids, product):
+    """The names of the products `ids`, and the lines that say how they were found."""
+    names, (of_id, of_name) = _read_names(path, set(ids), product)
+    lacking = sum(not names.get(item) for item in ids)
+    if lacking == len(ids):
+        raise Problem(
+            f"no product of the orders gets a name from '{path}', with '{of_id}' taken as the "
+            f"column of the ids and '{of_name}' as the column of the names"
+        )
+    notes = [f"Names from '{path}': ids from the column '{of_id}', names from '{of_name}'."]
+    if lacking:
+        has, shown = ("has", "is shown by its") if lacking == 1 else ("have", "are shown by their")
+        notes.append(
+            f"Warning: {lacking:,d} of {len(ids):,d} products {has} no name in '{path}' "
+            f"and {shown} id."
+        )
+    return names, tuple(notes)
 
 
 def _shown(ids, names):
@@ -144,9 +179,10 @@ def read(path, basket, product, names=None):
     if basket == product:
         raise Problem("the basket column and the product column must be two different columns")
     orders, ids, rows, columns = _read_places(path, basket, product)
-    known = _read_names(names, set(ids)) if names is not None else {}
+    known, notes = ({}, ()) if names is None else _names_for(names, ids, product)
     rows, columns = np.frombuffer(rows, np.int32), np.frombuffer(columns, np.int32)
-    return Baskets(matrix(rows, columns, (len(orders), len(ids))), _shown(ids, known), orders)
+    B = matrix(rows, columns, (len(orders), len(ids)))
+    return Baskets(B, _shown(ids, known), orders, notes)
 
 
 def sales(B):

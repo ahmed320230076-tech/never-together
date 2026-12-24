@@ -39,7 +39,7 @@ def _file_parser():
     add("file", help="CSV file with one line for each product in a basket")
     add("--basket", required=True, metavar="COLUMN", help="the column with the basket id")
     add("--product", required=True, metavar="COLUMN", help="the column with the product id")
-    add("--names", metavar="products.csv", help="CSV file with column names: id, name")
+    add("--names", metavar="products.csv", help="CSV file with a column of ids and one of names")
     add("--top", type=int, default=1000, help="judge pairs of the most sold (default 1000)")
     add("--show", type=int, default=10, help="pairs shown in each list (default 10)")
     add("--out", metavar="pairs.csv", help="write all pairs that are not 'neither'")

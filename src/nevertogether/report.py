@@ -54,7 +54,7 @@ def letter(shop):
 
 def size_lines(data):
     baskets = _count(data.B.shape[0], "basket")
-    return [f"{baskets}, {_count(data.B.shape[1], 'product')}."]
+    return [f"{baskets}, {_count(data.B.shape[1], 'product')}.", *data.notes]
 
 
 def shop_lines(data, shops, examples=5):

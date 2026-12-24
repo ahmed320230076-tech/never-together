@@ -98,6 +98,30 @@ def shop_files(folder):
         cut("halves", "0", 10, 10, 1, 4, 100.0),
         cut("halves", "1", 5, 0, 0, 0, 0.0),
         cut("halves", "01", 10, 10, 0, 30, 100.0),
+        cut("shuffled", "", 65, 1, 0, 33, 37.0),
+        cut("shuffled", "", 3, 2, None, None, None, chosen=0),
+    ])  # fmt: skip
+    make(folder, "shop_facts", "shop baskets median_products one_product own no_own", [
+        (0, 100, 4.0, 0.26, 5, 80),
+        (1, 9000, 9.5, 0.03, 1200, 10),
+    ])  # fmt: skip
+    # Both shops have own products in aisle 1 only; aisle 3 has nothing to judge.
+    make(folder, "aisles", "aisle judged shop own", [
+        (aisle, judged, shop, own)
+        for aisle, judged, owns in ((1, 5, (2, 3)), (2, 4, (1, 0)), (3, 0, (0, 0)), (4, 3, (0, 2)))
+        for shop, own in enumerate(owns)
+    ])  # fmt: skip
+    # Banana and Eggs are in under 0.1 % of one shop; Pear 4 to 11 in exactly 0.1 %.
+    hidden = [
+        ("Banana", 2, ((1000, 150), (500, 0))),
+        ("Milk, 1|2", 2, ((1000, 10), (500, 6))),
+        ("Eggs", 3, ((900, 9), (500, 0), (100, 0))),
+        *((f"Pear {n}", 2, ((1000, 1), (1000, 500))) for n in range(4, 12)),
+    ]
+    make(folder, "hidden", "product shops shop baskets held", [
+        (product, shops, shop, baskets, held)
+        for product, shops, counts in hidden
+        for shop, (baskets, held) in enumerate(counts)
     ])  # fmt: skip
 
 
@@ -118,12 +142,16 @@ FRIEND_VALUES = {
     "rivals": (999, 999, 0.1, 0.1, 9, 9, 9),
 }
 FRIEND_COLUMNS = (
-    "setting seed least kind pairs same_aisle near near_same_aisle ratio ratio_with_shops explained"
+    "setting seed least kind pairs same_aisle near near_same_aisle ratio ratio_with_shops explained "
+    "together expected with_shops over"
 )
+# Sums of together, expected and with_shops in the three directions. The shops explain 20, 30 and
+# 90 % of the 1,000, 800 and 100 baskets that are missing; the median is 30 %.
+SUMS = [(0, 1000.0, 800.0), (200, 1000.0, 760.0), (0, 100.0, 10.0)]
 
 
-def friend_row(setting, seed, least, kind, pairs, same, near_same, *typical):
-    return (setting, seed, least, kind, pairs, same, 10 * pairs, near_same, *typical)
+def friend_row(setting, seed, least, kind, pairs, same, near_same, *typical, sums=(5, 1.0, 2.0)):
+    return (setting, seed, least, kind, pairs, same, 10 * pairs, near_same, *typical, *sums, 0.5)
 
 
 def friend_files(folder):
@@ -134,7 +162,11 @@ def friend_files(folder):
             for least, many in ((0, pairs * times), (20, often * times)):
                 counts = (many, round(same * many), round(10 * near * many))
                 values = [value * times for value in typical]
-                rows.append(friend_row("direction", seed, least, kind, *counts, *values))
+                if (least, kind) == (0, "strangers at first sight"):
+                    sums = SUMS[seed]
+                else:
+                    sums = (5, 1.0, 2.0)
+                rows.append(friend_row("direction", seed, least, kind, *counts, *values, sums=sums))
     make(folder, "friends", FRIEND_COLUMNS, rows)
 
     def named(title, rank, first, kind="rivals", same=1):
@@ -180,6 +212,8 @@ def made_up_files(folder):
         "10% own": (0.60, (0.601, 0.605, 0.60, 0.61, 0.612, 0.60, 0.606)),
         "2 shops": (0.60, (0.61, 0.70, 0.62, 0.63, 0.64, 0.65, 0.90)),
         "middle": (0.50, (0.50, 0.80, 0.60, 0.70, 0.99, 0.60, 0.95)),
+        # within two points of the best: 0.93 (exactly two) and 0.934, not 0.929
+        "no tastes": (0.50, (0.80, 0.93, 0.934, 0.70, 0.929, 0.50, 0.95)),
     }
     rows = []
     for setting, (largest, rights) in values.items():
@@ -187,8 +221,12 @@ def made_up_files(folder):
             for method, right in zip(methods, rights):
                 if (setting, method, seed) == ("middle", "never-together", 2):
                     right = 0.35  # the median stays 95%, the mean would not
-                rows.append((setting, seed, method, 3, 3, largest, right, right))
-    make(folder, "opponents", "setting seed method true_shops shops largest right right_own", rows)
+                exact = None
+                if method == "never-together":  # 2 of 3 in middle, never at 10 % own
+                    exact = int(setting != "10% own" and (setting, seed) != ("middle", 2))
+                rows.append((setting, seed, method, 3, 3, largest, right, right, exact))
+    columns = "setting seed method true_shops shops largest right right_own right_number"
+    make(folder, "opponents", columns, rows)
 
     columns = (
         "setting seed true_shops shops friends rivals friends_without strangers_without "
@@ -262,6 +300,8 @@ def test_chance_keeps_shuffled_and_real_apart(folder):
         ["This program", "40.0%", "0", "0", "20.0%", "20", "7"],
     ]
     assert "Median of 3 shuffled data sets" in text
+    assert "1,000 pairs of the 1,000 most sold products." in text
+    assert "These are all orders" in text and "about half as large." in text
     assert "0.900 to 1.000 times" in text and "2 size classes" in text
 
 
@@ -274,7 +314,20 @@ def test_shops_are_lettered_by_size_and_halves_give_the_line_below(folder):
     assert "3 shops in 1 run, 2 shops in 2 runs, 1 shop in 1 run." in text
     assert "20 mix two shops; by chance it would be 600." in text
     assert "1 run without such a basket left out." in text
-    assert "Both halves name 12 own products, 12 of them" in text and "3 halvings" in text
+    assert (
+        "Each half names about 20 own products; about 12 are named by both halves, and 12 of "
+        "these in the same shop (median of 3 halvings)." in text
+    )
+    assert "Own products of both Shop A and Shop B stand in 1 of 3 aisles." in text
+
+
+def test_the_note_of_the_shops_when_every_shared_product_keeps_its_shop(tmp_path):
+    shop_files(tmp_path)
+    columns = "setting seed own_first own_second both same_shop"
+    make(tmp_path, "agreement", columns, [("halves", 0, 791, 789, 496, 496)])
+    text = report.shops_block(tmp_path)
+    assert "about 790 own products; about 500 are named by both halves, and all of these" in text
+    assert [report.about(x) for x in (802, 496.5, 8, 1234)] == ["800", "500", "8", "1,200"]
 
 
 def test_cuts_are_grouped_by_outcome(folder):
@@ -283,8 +336,10 @@ def test_cuts_are_grouped_by_outcome(folder):
         ["first cut", "2", "45.0% (40.0% to 50.0%)", "2.0% (1.0% to 3.0%)"],
         ["second cut", "1", "20.0%", "4.0%"],
         ["refused cuts", "2", "12.5% (5.0% to 20.0%)", "30.0%"],
+        ["shuffled baskets, cut by force", "1", "66.0%", "89.2%"],
     ]
     assert "1 cut where nothing can be mixed" in text
+    assert "as a share of how many would by chance" in text and "a control" in text
 
 
 def test_friends_are_medians_of_the_directions(folder):
@@ -304,6 +359,9 @@ def test_friends_are_medians_of_the_directions(folder):
     header = "| Kind of pair | Pairs | Times expected | With the shops | Explained | One aisle |"
     assert text.startswith(header + " Similar pairs |\n")
     assert "median of 3 runs" in text and "never reads the aisles" in text
+    # 20 %, 30 % and 90 % in the three directions
+    assert "Counted in missing baskets the shops explain 30% of what the strangers miss." in text
+    assert "Pairs of the 1,000 most sold products." in text
 
 
 def test_the_summary_of_friends_has_the_ends_and_the_often_expected(folder):
@@ -343,6 +401,38 @@ def test_rivals_then_rivals_apart_without_repeats(folder):
     assert "The last 4 rows" in text
 
 
+def test_the_notes_take_their_settings_from_the_experiments(folder, monkeypatch):
+    for module, name, value in (("common", "TOP", 77), ("rules", "CONFIDENCE", 0.35)):
+        monkeypatch.setattr(importlib.import_module(module), name, value)
+    assert "(confidence 0.35, usual lift above 1)" in report.rules_block(folder)
+    assert "pairs of the 77 most sold products" in report.chance_block(folder)
+    assert "Pairs of the 77 most sold products." in report.friends_block(folder)
+    monkeypatch.setattr(importlib.import_module("shops"), "RARE", 0.005)
+    assert "3 are in under 0.5% of the baskets" not in report.hidden_block(folder)
+    assert "10 are in under 0.5% of the baskets" in report.hidden_block(folder)
+
+
+def test_hidden_shows_the_eight_best_sellers_and_counts_all(folder):
+    text = report.hidden_block(folder)
+    rows = rows_of(text)
+    assert text.startswith("| Hidden product | Shops found | Shop A | Shop B |\n")
+    assert rows[:3] == [
+        ["Banana", "2", "15.00%", "0.00%"],
+        ["Milk, 1/2", "2", "1.00%", "1.20%"],
+        ["Eggs", "3", "-", "-"],  # another number of shops: the letters would mean nothing
+    ]
+    assert len(rows) == 8 and len(rows_of(report.hidden_block(folder, full=True))) == 11
+    assert "Of the 11 best-selling products, 2 are in under 0.1% of the baskets" in text
+    assert "For 1 of them another number of shops was found" in text
+
+
+def test_the_kind_of_baskets_of_each_shop(folder):
+    assert rows_of(report.kinds_table(folder)) == [
+        ["Shop A", "9,000", "9.5", "3.0%", "1,200", "10"],
+        ["Shop B", "100", "4", "26.0%", "5", "80"],
+    ]
+
+
 def test_rules(folder):
     assert rows_of(report.rules_block(folder)) == [
         ["1%", "1,100", "1,090", "10"],
@@ -361,12 +451,16 @@ def test_planted_has_the_middle_first_and_counts_the_right_finder(folder):
 
 def test_opponents_show_the_better_variant_and_bold_only_what_finds_shops(folder):
     text = report.opponents_block(folder)
+    header = "| Setting | never-together (told nothing) | Right number of shops | k-means |"
+    assert text.startswith(header)
     assert rows_of(text) == [
-        ["middle", "95.0%", "80.0%", "70.0%", "**99.0%**", "50.0%"],
-        ["2 shops", "**90.0%**", "70.0%", "63.0%", "65.0%", "60.0%"],
-        ["10% own", "60.6%", "60.5%", "61.0%", "61.2%", "60.0%"],
+        ["middle", "95.0%", "2 of 3", "80.0%", "70.0%", "**99.0%**", "50.0%"],
+        ["2 shops", "**90.0%**", "3 of 3", "70.0%", "63.0%", "65.0%", "60.0%"],
+        ["10% own", "60.6%", "0 of 3", "60.5%", "61.0%", "61.2%", "60.0%"],
+        ["no tastes", "**95.0%**", "3 of 3", "**93.0%**", "**93.4%**", "92.9%", "50.0%"],
     ]
     assert "In 10% own no method finds the shops." in text
+    assert "in made-up markets of 5,000 baskets" in text and "within 2 points of the best" in text
 
 
 def test_null_counts_the_markets_that_invented_something(folder):
@@ -393,7 +487,9 @@ def test_finders_and_rules_of_the_finder(folder):
     assert [row[0] for row in real] == ["halves", "pairs only", "random only"]
     assert real[1][6:] == ["500", "600"]
     assert [row[0] for row in rows_of(report.LESS_DATA(folder, True))] == ["halves", "25%"]
-    assert rows_of(report.SENSITIVE(folder, True))[1][3] == "5 shops in 1 run"
+    sensitive = report.sensitive_table(folder)
+    assert rows_of(sensitive)[1][3] == "5 shops in 1 run"
+    assert "needs 5 own products on both sides and 5% of the judged ones, not 10 and 15%" in sensitive
 
 
 def test_the_expected_numbers_class_by_class(folder):

@@ -6,6 +6,7 @@ Sizes below are pixels at 800 wide. Each figure function returns a matplotlib Fi
 """
 
 import argparse
+import importlib
 import io
 import sys
 import textwrap
@@ -286,10 +287,10 @@ def friends_figure(folder):
     strangers, _ = friend_shares(folder, STRANGERS)
     apart, same = strangers[2][4], friends[2][4]
     title = (
-        f"The shops explain {apart:.0%} of the pairs that avoid each other, "
-        f"{'but only' if same < apart else 'and'} {same:.0%} of the friends"
+        f"The shops are the main reason for {apart:.0%} of the pairs that avoid each other, "
+        f"{'but for only' if same < apart else 'and for'} {same:.0%} of the friends"
     )
-    figure = new_figure(330, title, wrap=60)  # two lines, broken at the comma
+    figure = new_figure(330, title, wrap=75)  # two lines, broken at the comma
     for top, head, kind, parts in (
         (68, "Friends at first sight: together over twice as often as expected", "friends",
          friends),
@@ -319,17 +320,28 @@ def market_rows(folder):
     return rows
 
 
-def market_title(rows):
-    """Where we win and where we lose, counted on the values as they are shown."""
+def market_counts(rows):
+    """(settings where we are clearly ahead, about equal, behind; how many nobody solves).
+
+    Counted on the values as they are shown. Clearly: by more than CLEAR.
+    """
     found = [row for row in rows if max(row[1], row[2]) - row[3] >= CLEAR - 1e-9]
-    ahead = [s for s, ours, best, _ in found if round(ours, 3) > round(best, 3)]
-    behind = [s for s, ours, best, _ in found if round(ours, 3) < round(best, 3)]
-    text = f"Told nothing, never-together beats the best other method in {len(ahead)} of "
-    text += f"{len(rows)} made-up markets"
+    lead = {s: round(ours, 3) - round(best, 3) for s, ours, best, _ in found}
+    ahead = [s for s, value in lead.items() if value > CLEAR + 1e-9]
+    behind = [s for s, value in lead.items() if value < -CLEAR - 1e-9]
+    equal = [s for s in lead if s not in ahead and s not in behind]
+    return ahead, equal, behind, len(rows) - len(found)
+
+
+def market_title(rows):
+    """Where we win, where it is a tie and where we lose."""
+    ahead, equal, behind, none = market_counts(rows)
+    text = "Told nothing, never-together is clearly ahead of the best other method (by over "
+    text += f"{100 * CLEAR:g} points) in {len(ahead)} of {len(rows)} made-up markets, about equal "
+    text += f"in {len(equal)}"
     if behind:
         names = ", ".join(behind) if len(behind) <= 2 else f"{len(behind)} others"
-        text += f" and loses in {names}"
-    none = len(rows) - len(found)
+        text += f", behind in {names}"
     if none:
         text += f"; in {none} no method finds the shops"
     return text
@@ -373,9 +385,10 @@ def markets_figure(folder):
             arrowprops={"arrowstyle": "-", "color": MUTED, "lw": 0.8 * POINT, "shrinkB": 3},
         )  # fmt: skip
     write(figure, 395, height - 34, "baskets placed in the right shop", ha="center")
+    baskets = importlib.import_module("opponents").BASKETS
     note = (
-        "Medians over made-up markets of 5,000 baskets. The other methods are told the number of "
-        "shops; the better of two variants of each counts."
+        f"Medians over made-up markets of {baskets:,} baskets. The other methods are told the "
+        "number of shops; the better of two variants of each counts."
     )
     write(figure, 12, height - 13, note, color=MUTED)
     return figure

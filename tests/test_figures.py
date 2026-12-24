@@ -88,8 +88,14 @@ def test_friends_shows_medians_of_the_parts(folder):
     figure = draw("friends", folder)
     # Friends: 40 stay, 12 in between, 8 same shop. Strangers: 8, 10 and 180 (see FRIEND_VALUES).
     assert title(figure) == (
-        "The shops explain 91% of the pairs that avoid each other, but only 13% of the friends"
+        "The shops are the main reason for 91% of the pairs that avoid each other, "
+        "but for only 13% of the friends"
     )
+    # two lines, broken at the comma
+    assert [t.get_text().endswith(",") for t in figure.texts if t.get_fontsize() == 10.5] == [
+        True,
+        False,
+    ]
     words = texts(figure)
     assert [t for t in words if " pairs (" in t and ": " in t and "sight" not in t] == [
         "still friends: 40 pairs (67%)",
@@ -146,7 +152,8 @@ def test_friends_title_when_the_friends_are_explained_more(tmp_path):
     make(tmp_path, "friends", FRIEND_COLUMNS, rows)
     figure = draw("friends", tmp_path)
     assert title(figure) == (
-        "The shops explain 25% of the pairs that avoid each other, and 75% of the friends"
+        "The shops are the main reason for 25% of the pairs that avoid each other, "
+        "and for 75% of the friends"
     )
     assert "still friends: 1 pair (25%)" in texts(figure)
 
@@ -155,19 +162,35 @@ def test_markets_takes_the_best_other_method_at_5000_baskets(folder):
     figure = draw("markets", folder)
     marks = {line.get_gid(): list(line.get_xdata()) for line in figure.axes[0].lines}
     assert marks == {
-        "ours": [0.95, 0.90, 0.606],
-        "best": [0.99, 0.70, 0.612],
-        "one": [0.50, 0.60, 0.60],
+        "ours": [0.95, 0.90, 0.606, 0.95],
+        "best": [0.99, 0.70, 0.612, 0.934],
+        "one": [0.50, 0.60, 0.60, 0.50],
     }
     assert title(figure) == (
-        "Told nothing, never-together beats the best other method in 1 of 3 made-up markets and "
-        "loses in middle; in 1 no method finds the shops"
+        "Told nothing, never-together is clearly ahead of the best other method (by over 2 "
+        "points) in 1 of 4 made-up markets, about equal in 1, behind in middle; in 1 no method "
+        "finds the shops"
     )
     words = texts(figure)
-    assert [t for t in words if t in ("middle", "2 shops", "10% own")] == [
-        "middle", "2 shops", "10% own"
+    assert [t for t in words if t in ("middle", "2 shops", "10% own", "no tastes")] == [
+        "middle", "2 shops", "10% own", "no tastes"
     ]  # fmt: skip
     assert {"never-together", "best other method", "all in one shop"} <= set(words)
+
+
+def test_a_lead_of_two_points_is_not_clearly_ahead():
+    rows = [("a", 0.92, 0.90, 0.5), ("b", 0.921, 0.90, 0.5), ("c", 0.88, 0.90, 0.5),
+            ("d", 0.879, 0.90, 0.5), ("e", 0.51, 0.505, 0.5)]  # fmt: skip
+    assert figures.market_counts(rows) == (["b"], ["a", "c"], ["d"], 1)
+
+
+@pytest.mark.parametrize("name", figures.FIGURES)
+def test_every_line_of_text_fits_into_the_picture(folder, name):
+    figure = draw(name, folder)
+    figure.canvas.draw()
+    for text in figure.texts:
+        box = text.get_window_extent()
+        assert box.x0 >= 0 and box.x1 <= figure.bbox.width, text.get_text()
 
 
 @pytest.mark.parametrize("name", figures.FIGURES)

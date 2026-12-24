@@ -30,6 +30,7 @@ MARK = re.compile(r"(<!-- results:(\S+?) -->\n)(.*?)(<!-- /results -->)", re.DOT
 # The files that are not named like the experiment that writes them.
 OWNER = dict.fromkeys(("chance_sizes", "chance_pairs"), "chance")
 OWNER |= dict.fromkeys(("shop_sizes", "cuts", "agreement", "own_products"), "shops")
+OWNER |= dict.fromkeys(("shop_facts", "aisles", "hidden"), "shops")
 OWNER |= dict.fromkeys(("named_pairs", "square", "square_products"), "friends")
 OWNER |= {"rules_named": "rules", "command": "speed"}
 WHY = {"rivals": "rivals", "different shops": "different shops"}
@@ -41,7 +42,10 @@ METHODS = {
     "Topic model": ("topic model", "topic model, one topic for a basket"),
     "Co-clustering": ("co-clustering", "co-clustering, rare products count more"),
 }
-CLEAR = 0.02  # a method has found something when it is this far above "all in one shop"
+# A method has found something when it is this far above "all in one shop", and one method is
+# clearly ahead of another when it is this far above it.
+CLEAR = 0.02
+HIDDEN_SHOWN = 8  # best-sellers in the table of hidden products
 
 
 class ReportError(Exception):
@@ -129,6 +133,16 @@ def percent(x):
 
 def whole_percent(x):
     return f"{round(100 * x):,}%"  # round gives an int, so there is no "-0%"
+
+
+def about(x):
+    """Two digits that count, for 'about': 791 -> 790."""
+    return f"{float(f'{x:.2g}'):,.0f}"
+
+
+def constant(module, name):
+    """A setting of an experiment, so that no note has a number of its own."""
+    return getattr(importlib.import_module(module), name)
 
 
 def two_digits(x):
@@ -225,11 +239,14 @@ def chance_block(folder, full=False):
     sizes = runs(len(close), "size class", "size classes")
     count = runs(len(set(column(shuffled, "seed"))), "shuffled data set")
     return table(header, lines) + under(
-        f"{number(real[0]['pairs'])} pairs of products. Shuffled baskets keep the size of every "
+        f"{number(real[0]['pairs'])} pairs of the {constant('common', 'TOP'):,} most sold "
+        "products. Shuffled baskets keep the size of every "
         "basket and the sales of every product; nothing goes together in them, so every friend "
         f"there is false. Median of {count}.",
         f"In the shuffled baskets the pairs are together {min(close):.3f} to {max(close):.3f} "
         f"times as often as this program expects ({sizes} of the expected number).",
+        "These are all orders; the table of friends and strangers counts one half of them, so its "
+        "numbers are about half as large.",
     )
 
 
@@ -269,7 +286,9 @@ def shops_block(folder, full=False):
             f"Of 1,000 new baskets with two or more own products, {found} mix two shops; by "
             f"chance it would be {chance}."
         )
-    both, same = (middle(column(agreement, key), full=full) for key in ("both", "same_shop"))
+    half = [row[key] for row in agreement for key in ("own_first", "own_second")]
+    every = all(row["both"] == row["same_shop"] for row in agreement)
+    same = "all of these" if every else f"{middle(column(agreement, 'same_shop'), full=full)} of these"
     header = "Shop|Share of the baskets|Own products|For example"
     return table(header, lines, left=(0, 3)) + under(
         "A shop is a group of baskets that the program finds; it may be a region or a warehouse "
@@ -278,9 +297,66 @@ def shops_block(folder, full=False):
         f"{found_shops(halves)}.",
         mixing,
         f"{runs(left_out, 'run')} without such a basket left out." if left_out else "",
-        f"Both halves name {both} own products, {same} of them in the same shop (median of "
-        f"{runs(len(agreement), 'halving')}).",
+        f"Each half names about {middle(half, about, full)} own products; about "
+        f"{middle(column(agreement, 'both'), about, full)} are named by both halves, and {same} "
+        f"in the same shop (median of {runs(len(agreement), 'halving')}).",
+        in_both_aisles(folder, letters),
     )
+
+
+def in_both_aisles(folder, letters):
+    """In how many aisles the two largest shops both have own products."""
+    rows = read(folder, "aisles")
+    judged = [here for here in grouped(rows, "aisle").values() if here[0]["judged"]]
+    two = sorted(letters, key=letters.get)[:2]
+    if len(two) < 2 or not judged:
+        return ""
+    both = sum(all(sum(r["own"] for r in where(here, shop=k)) for k in two) for here in judged)
+    return f"Own products of both Shop A and Shop B stand in {both} of {len(judged)} aisles."
+
+
+def kinds_table(folder, full=True):
+    """shop_facts.csv: what kind of baskets each shop has."""
+    letters = shop_letters(folder)
+    lines = []
+    for row in sorted(read(folder, "shop_facts"), key=lambda r: letters[r["shop"]]):
+        one = "-" if row["one_product"] is None else percent(row["one_product"])
+        size = "-" if row["median_products"] is None else number(row["median_products"])
+        cells = [f"Shop {letters[row['shop']]}", number(row["baskets"]), size, one]
+        lines.append([*cells, number(row["own"]), number(row["no_own"])])
+    header = "Shop|Baskets|Products in a basket (median)|With one product|Own products"
+    return table(header + "|Baskets without any own product", lines) + under(
+        "All baskets, each in its likeliest shop. A basket without any own product holds none "
+        "of any shop."
+    )
+
+
+def hidden_block(folder, full=False):
+    """hidden.csv: in which shops a best-seller turns up that the finder has not seen."""
+    letters = shop_letters(folder)
+    products = grouped(read(folder, "hidden"), "product")  # in the order of their sales
+    lines, rare, other = [], 0, 0
+    for place, (product, here) in enumerate(products.items()):
+        held = {r["shop"]: r["held"] / r["baskets"] for r in here if r["baskets"]}
+        same = here[0]["shops"] == len(letters)  # else the letters mean nothing
+        rare += here[0]["shops"] > 1 and min(held.values(), default=1) < constant("shops", "RARE")
+        other += not same
+        if full or place < HIDDEN_SHOWN:
+            cells = [  # the shops of a run come largest first, as A, B, C do
+                f"{100 * held[k]:.2f}%" if same and k in held else "-" for k in range(len(letters))
+            ]
+            lines.append([str(product).replace("|", "/"), here[0]["shops"], *cells])
+    header = "|".join(["Hidden product", "Shops found"])
+    header += "".join(f"|Shop {letter}" for letter in sorted(letters.values()))
+    note = (
+        "Each product was taken out of the baskets, the shops were found from one half of them "
+        "and the other half was placed without it. The cells: in how many of the baskets of each "
+        "shop it is then. Shops are lettered by size; a basket that holds nothing else cannot be "
+        f"placed and is left out. Of the {len(products)} best-selling products, {rare} are in "
+        f"under {100 * constant('shops', 'RARE'):g}% of the baskets of one shop."
+    )
+    differs = f"For {other} of them another number of shops was found (-)." if other else ""
+    return table(header, lines) + under(note, differs)
 
 
 def cuts_block(folder, full=False):
@@ -292,6 +368,10 @@ def cuts_block(folder, full=False):
     for row in sorted(rows, key=lambda r: (not r["accepted"], len(r["path"]))):
         label = names[min(len(row["path"]), 3)] if row["accepted"] else "refused cuts"
         groups.setdefault(label, []).append(row)
+    forced = where(read(folder, "cuts"), setting="shuffled", chosen=1, path="")
+    if not forced:
+        raise ReportError("cuts.csv needs the rows of the shuffled baskets")
+    groups["shuffled baskets, cut by force"] = forced
     lines, left_out = [], 0
     for label, here in groups.items():
         own = [(r["own_0"] + r["own_1"]) / r["judged"] for r in here if r["judged"]]
@@ -306,6 +386,11 @@ def cuts_block(folder, full=False):
     return table(header, lines) + under(
         "Shops found on one half of the baskets, the new baskets from the other half. Median "
         "(smallest to largest).",
+        "The last column: of the new baskets with two or more own products, how many hold "
+        "products of both sides, as a share of how many would by chance. 0% means that no new "
+        "basket crosses the cut, 100% that the cut means nothing to them.",
+        "The last row is a control: both halves shuffled, so that nothing goes together, and the "
+        "best first cut taken although it is refused.",
         note if left_out else "",
     )
 
@@ -321,6 +406,15 @@ def friends_parts(folder):
     return {kind: where(rows, kind=kind) for kind in importlib.import_module("friends").TABLE}
 
 
+def missing_explained(rows):
+    """Of the baskets that these pairs miss, the share that the shops explain, run by run."""
+    return [
+        (r["with_shops"] - r["expected"]) / (r["together"] - r["expected"])
+        for r in rows
+        if r["pairs"] and r["together"] != r["expected"]
+    ]
+
+
 def friends_block(folder, full=False):
     lines, directions, names = [], set(), importlib.import_module("friends").TABLE
     for kind, rows in friends_parts(folder).items():
@@ -332,6 +426,13 @@ def friends_block(folder, full=False):
         cells.append(middle(shares(every, "same_aisle", "pairs"), percent, full))
         cells.append(middle(shares(every, "near_same_aisle", "near"), percent, full))
         lines.append(cells)
+    strangers = where(friends_parts(folder)["strangers at first sight"], least=0)
+    gap = middle(missing_explained(strangers), whole_percent, full)
+    counted = (
+        ""
+        if gap == "-"
+        else f"Counted in missing baskets the shops explain {gap} of what the strangers miss."
+    )
     header = "Kind of pair|Pairs|" + "Expected 20 or more|" * full + "Times expected|With the shops"
     return table(header + "|Explained|One aisle|Similar pairs", lines) + under(
         f"Shops from one half of the baskets, pairs counted in the other half: median of "
@@ -343,6 +444,8 @@ def friends_block(folder, full=False):
         "longer over twice (under a fifth of) the expected number, or could be luck. Similar "
         "pairs: random pairs with nearly the same expected number. The program never reads the "
         "aisles.",
+        f"Pairs of the {constant('common', 'TOP'):,} most sold products.",
+        counted,
     )
 
 
@@ -367,8 +470,9 @@ def rules_block(folder, full=False):
     lines = [[r["support"], *(number(r[k]) for k in ("rules", "still", "gone"))] for r in rows]
     header = "Support|Rules|Still a rule inside their shop|Only the same shop"
     return table(header, lines) + under(
-        "The rules of my notebook (confidence 0.2, usual lift above 1) on all baskets, then the "
-        "usual lift again inside the shop with most of the baskets that hold the rule."
+        f"The rules of my notebook (confidence {constant('rules', 'CONFIDENCE'):g}, usual lift "
+        "above 1) on all baskets, then the usual lift again inside the shop with most of the "
+        "baskets that hold the rule."
     )
 
 
@@ -436,6 +540,7 @@ def opponent_medians(folder):
 
 def opponents_block(folder, full=False):
     lines, none = [], []
+    ours = where(read(folder, "opponents"), method="never-together")
     for setting, (columns, one) in opponent_medians(folder).items():
         best = max(m for m, _ in columns.values())
         clear = best - one >= CLEAR - 1e-9
@@ -444,17 +549,23 @@ def opponents_block(folder, full=False):
         cells = []
         for median, values in columns.values():
             text = middle(values, percent, full)
-            cells.append(f"**{text}**" if clear and percent(median) == percent(best) else text)
+            # as the values are shown: within CLEAR of the best is as good as the best
+            near = round(best, 3) - round(median, 3) <= CLEAR + 1e-9
+            cells.append(f"**{text}**" if clear and near else text)
+        found = [r["right_number"] for r in where(ours, setting=setting)]
+        cells.insert(1, f"{sum(found)} of {len(found)}")  # beside never-together
         lines.append([setting, *cells, percent(one)])
-    ours = where(read(folder, "opponents"), method="never-together")
     seeds = " or ".join(map(str, sorted({len(v) for v in grouped(ours, "setting").values()})))
-    header = "|".join(["Setting", *METHODS, "All in one shop"])
+    first, *others = METHODS
+    header = "|".join(["Setting", first, "Right number of shops", *others, "All in one shop"])
     return table(header, lines) + under(
-        f"Median share of baskets in the right shop. Markets for each setting: {seeds}. All "
+        f"Median share of baskets in the right shop, in made-up markets of "
+        f"{constant('opponents', 'BASKETS'):,} baskets. Markets for each setting: {seeds}. All "
         "methods but never-together are told the number of shops.",
         "Each of the other three was tried in two variants; shown is the better one in this "
         "setting, which is a favour to them.",
-        "Bold: the best of a row, if it is at least two points above all in one shop.",
+        f"Bold: every method within {100 * CLEAR:g} points of the best of its row, if the best is "
+        f"at least {100 * CLEAR:g} points above all in one shop.",
         f"In {', '.join(none)} no method finds the shops." if none else "",
     )
 
@@ -625,6 +736,7 @@ BLOCKS = {
     "chance": ("Is the expected number right?", chance_block),
     "shops": ("The hidden shops", shops_block),
     "cuts": ("Accepted and refused cuts", cuts_block),
+    "hidden": ("A product hidden from the finder", hidden_block),
     "friends": ("Friends and strangers", friends_block),
     "rivals": ("Rivals", rivals_block),
     "rules": ("The rules of the notebook", rules_block),
@@ -642,17 +754,21 @@ LESS_DATA = partial(
     settings=("halves", "25%", "10%", "5%"),
     note="A part of all real baskets to learn from, tried on a random half of the rest.",
 )
-SENSITIVE = partial(
-    parts_table,
-    settings=("halves", "sensitive"),
-    note="Sensitive: a cut needs 5 own products on both sides and 5% of the judged ones, not 10 "
-    "and 15%.",
-)
+def sensitive_table(folder, full=True):
+    """The note takes both rules from the code."""
+    rule = constant("shops", "RULES")["sensitive"]
+    own, share = constant("nevertogether.shops", "FEWEST_OWN"), constant(
+        "nevertogether.shops", "OWN_SHARE"
+    )
+    note = f"Sensitive: a cut needs {rule['fewest']} own products on both sides and "
+    note += f"{100 * rule['share']:g}% of the judged ones, not {own} and {100 * share:g}%."
+    return parts_table(folder, full, ("halves", "sensitive"), note)
 EXTRA = {
     "Three finders, made-up supermarkets": finders_table,
     "Three finders, real baskets": REAL_FINDERS,
     "Less data": LESS_DATA,
-    "A more sensitive rule": SENSITIVE,
+    "A more sensitive rule": sensitive_table,
+    "What kind of baskets": kinds_table,
     "Expected numbers, class by class": sizes_table,
     "Spread of the shuffled counts": spread_table,
     "Speed": speed_table,

@@ -1,0 +1,85 @@
+list,rank,product_1,product_2,together,expected,with_shops,kind,same_aisle
+never,1,Banana,Bag of Organic Bananas,28,2941.745778,2674.236566,rivals,1
+never,2,Organic Strawberries,Strawberries,69,754.035290,650.711375,rivals,1
+never,3,Organic Avocado,Organic Hass Avocado,34,580.976840,771.966838,rivals,1
+never,4,Banana,Organic Banana,9,459.702601,475.198876,rivals,1
+never,5,Bag of Organic Bananas,Organic Banana,23,384.031502,454.725910,rivals,1
+never,6,Large Lemon,Organic Lemon,16,309.710846,380.723300,rivals,1
+never,7,Banana,Clementines,50,267.096294,42.726385,different shops,0
+never,8,Organic Avocado,Small Hass Avocado,18,250.689974,311.999229,rivals,1
+never,9,Organic Hass Avocado,Small Hass Avocado,19,246.864714,318.999755,rivals,1
+never,10,Organic Raspberries,Raspberries,28,199.476231,142.792907,rivals,0
+never,11,Organic Avocado,Hass Avocados,6,184.401974,112.752650,rivals,0
+never,12,Organic Hass Avocado,Hass Avocados,7,181.589058,116.013859,rivals,0
+rivals,1,Banana,Bag of Organic Bananas,28,2941.745778,2674.236566,rivals,1
+rivals,2,Organic Avocado,Organic Hass Avocado,34,580.976840,771.966838,rivals,1
+rivals,3,Organic Strawberries,Strawberries,69,754.035290,650.711375,rivals,1
+rivals,4,Banana,Organic Banana,9,459.702601,475.198876,rivals,1
+rivals,5,Bag of Organic Bananas,Organic Banana,23,384.031502,454.725910,rivals,1
+rivals,6,Large Lemon,Organic Lemon,16,309.710846,380.723300,rivals,1
+rivals,7,Organic Hass Avocado,Small Hass Avocado,19,246.864714,318.999755,rivals,1
+rivals,8,Organic Avocado,Small Hass Avocado,18,250.689974,311.999229,rivals,1
+rivals,9,Organic Yellow Onion,Yellow Onions,12,177.517729,209.711862,rivals,1
+rivals,10,Organic Cucumber,Cucumber Kirby,9,122.885297,144.435432,rivals,1
+rivals,11,Organic Raspberries,Raspberries,28,199.476231,142.792907,rivals,0
+rivals,12,Organic Avocado,Hass Avocado,3,132.602173,139.416462,rivals,0
+rivals apart,1,Organic Raspberries,Raspberries,28,199.476231,142.792907,rivals,0
+rivals apart,2,Organic Avocado,Hass Avocado,3,132.602173,139.416462,rivals,0
+rivals apart,3,Organic Hass Avocado,Hass Avocado,12,130.579914,136.166979,rivals,0
+rivals apart,4,Organic Hass Avocado,Hass Avocados,7,181.589058,116.013859,rivals,0
+rivals apart,5,Organic Avocado,Hass Avocados,6,184.401974,112.752650,rivals,0
+rivals apart,6,Small Hass Avocado,Hass Avocado,8,56.412747,59.633189,rivals,0
+rivals apart,7,Broccoli Crown,Organic Broccoli Florets,9,44.498968,50.353356,rivals,0
+rivals apart,8,Small Hass Avocado,Hass Avocados,4,78.438471,46.923308,rivals,0
+rivals apart,9,Organic Baby Spinach,Trail Mix,5,56.891784,42.132913,rivals,0
+rivals apart,10,Soda,Romaine Hearts,8,16.717192,40.128177,rivals,0
+rivals apart,11,100% Raw Coconut Water,No Salt Added Black Beans,3,18.213339,27.672590,rivals,0
+rivals apart,12,Hass Avocados,Hass Avocado Variety,2,6.872768,26.684117,rivals,0
+new rivals,1,Organic Whole Milk (27845),Organic Reduced Fat 2% Milk,19,83.345773,106.429362,rivals,1
+new rivals,2,Organic Tomato Cluster,Red Vine Tomato,14,63.114285,75.235635,rivals,1
+new rivals,3,Organic Cucumber,Organic Hothouse Cucumbers,10,47.413413,65.430577,rivals,1
+new rivals,4,Carrots,Organic Carrot Bunch,10,48.515895,65.181475,rivals,1
+new rivals,5,Organic Yellow Onion,Sweet Onion,9,43.671271,52.438309,rivals,1
+new rivals,6,Broccoli Crown,Organic Broccoli Florets,9,44.498968,50.353356,rivals,0
+new rivals,7,Organic Cucumber,English Seedless Cucumber,8,39.601702,45.076434,rivals,1
+new rivals,8,Asparagus,Organic Large Green Asparagus,8,31.451072,43.346492,rivals,1
+new rivals,9,Organic Small Bunch Celery,Organic Celery Hearts,7,31.134686,41.295276,rivals,1
+new rivals,10,Soda,Romaine Hearts,8,16.717192,40.128177,rivals,0
+new rivals,11,Organic Whole Milk (27845),"Milk, Organic, Vitamin D",6,31.167145,39.185397,rivals,1
+new rivals,12,Red Vine Tomato,Organic Roma Tomato,6,30.514043,37.675528,rivals,1
+different shops,1,Banana,Clementines,50,267.096294,42.726385,different shops,0
+different shops,2,Organic Baby Spinach,Soda,21,160.323631,84.433489,different shops,0
+different shops,3,Banana,Seedless Cucumbers,20,137.278118,28.904585,different shops,0
+different shops,4,Large Lemon,Soda,13,134.075270,30.039138,different shops,0
+different shops,5,Banana,Sparkling Water,24,133.324281,42.126255,different shops,0
+different shops,6,Banana,Organic Tortilla Chips,18,126.206181,30.192220,different shops,0
+different shops,7,Banana,Baby Cucumbers,3,125.217434,2.899997,different shops,0
+different shops,8,Organic Hass Avocado,2% Reduced Fat Milk,18,123.183417,55.387052,different shops,0
+different shops,9,Banana,Organic Extra Virgin Olive Oil,16,122.844321,51.611149,different shops,0
+different shops,10,Organic Avocado,Soda,11,122.424662,16.422474,different shops,0
+different shops,11,Banana,Packaged Grape Tomatoes,1,120.866596,0.722375,different shops,0
+different shops,12,Organic Hass Avocado,Soda,3,120.557704,8.724992,different shops,0
+friends,1,Organic Strawberries,Organic Raspberries,1670,645.897425,775.826679,friends,0
+friends,2,Large Lemon,Limes,1595,528.617247,608.302083,friends,1
+friends,3,Organic Strawberries,Organic Blueberries,1269,579.421303,606.561036,friends,0
+friends,4,Limes,Organic Cilantro,1007,232.736599,287.698077,friends,0
+friends,5,Organic Yellow Onion,Organic Garlic,850,195.928018,284.708924,friends,1
+friends,6,Organic Raspberries,Organic Blueberries,694,300.334358,295.940337,friends,1
+friends,7,Limes,Organic Red Onion,660,251.754659,319.678185,friends,0
+friends,8,Strawberries,Raspberries,658,232.794868,255.630890,friends,0
+friends,9,Organic Blueberries,Raspberries,574,178.983350,201.659830,friends,0
+friends,10,Organic Red Onion,Organic Cilantro,571,148.451530,212.935295,friends,0
+friends,11,Organic Garlic,Organic Red Onion,563,174.664199,270.797861,friends,1
+friends,12,Limes,Bunched Cilantro,558,127.448619,128.470211,friends,0
+same shop,1,Raspberries,Hass Avocados,232,82.833613,160.558226,same shop,1
+same shop,2,Raspberries,Clementines,158,49.337405,133.553228,same shop,1
+same shop,3,Hass Avocados,Clementines,153,34.375242,134.469039,same shop,1
+same shop,4,Organic Garlic,Shredded Parmesan,123,61.118922,97.796105,same shop,0
+same shop,5,Organic Garnet Sweet Potato (Yam),Organic Grade A Free Range Large Brown Eggs,104,50.593254,78.180562,same shop,0
+same shop,6,Original Hummus,Grape White/Green Seedless,103,48.649687,76.393205,same shop,0
+same shop,7,Clementines,Trail Mix,103,8.104009,60.207198,same shop,0
+same shop,8,Organic Garlic,Shredded Mozzarella,94,43.638302,69.931222,same shop,0
+same shop,9,Hass Avocados,Blackberries,91,27.431948,65.490409,same shop,0
+same shop,10,Clementines,Packaged Grape Tomatoes,91,9.271991,69.036123,same shop,1
+same shop,11,Organic Garlic,Ground Turkey Breast,90,44.283190,67.643764,same shop,0
+same shop,12,Soda,Trail Mix,87,9.034315,53.388103,same shop,0

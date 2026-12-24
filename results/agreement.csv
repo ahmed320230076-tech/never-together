@@ -1,0 +1,21 @@
+setting,seed,own_first,own_second,both,same_shop
+halves,0,802,770,496,496
+halves,1,812,787,509,509
+halves,2,769,789,491,491
+halves,3,799,761,485,485
+halves,4,780,804,501,501
+pairs only,0,802,770,496,496
+pairs only,1,811,787,509,509
+pairs only,2,765,789,488,488
+pairs only,3,799,761,485,485
+pairs only,4,780,799,499,499
+random only,0,802,761,490,490
+random only,1,812,781,500,500
+random only,2,769,785,491,491
+random only,3,794,763,481,481
+random only,4,775,798,490,490
+sensitive,0,802,770,496,496
+sensitive,1,386,787,242,242
+sensitive,2,769,388,253,252
+sensitive,3,799,761,485,485
+sensitive,4,780,804,501,501

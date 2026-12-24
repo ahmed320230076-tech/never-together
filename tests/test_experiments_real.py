@@ -33,7 +33,6 @@ MODULES = (chance, shops, friends, rules, notebook, speed)
 PROJECT = Path(run.__file__).resolve().parents[1]
 PRODUCTS = 600
 NAMES_ALLOWED = 300
-NAME_COLUMNS = ("product", "product_1", "product_2", "left", "right")
 MOST_ROWS = {
     "chance_pairs.csv": 630,
     "named_pairs.csv": 84,
@@ -622,6 +621,13 @@ def test_the_matrix_counts_sets_of_one_and_two():
 # What may stand in results/
 
 
+def is_number(text):
+    try:
+        return float(text) is not None
+    except ValueError:
+        return False
+
+
 def not_allowed(folder):
     """What in a folder of results goes beyond counts, sums, times and a few names."""
     known = {}
@@ -630,6 +636,8 @@ def not_allowed(folder):
             known |= importlib.import_module(name).FILES
     wrong, names = [], set()
     for path in sorted(folder.glob("*")):
+        if path.name in ("figures", "summary.md"):  # made from the files checked here
+            continue
         if path.name == "setup.json":
             text = path.read_text(encoding="utf-8")
             wrong += [f"a path in {path.name}" for mark in (":\\", "/", "Users") if mark in text]
@@ -638,12 +646,14 @@ def not_allowed(folder):
             wrong.append(f"unknown file {path.name}")
             continue
         rows = read(folder, path.name)
-        if rows and list(rows[0]) != known[path.name]:
+        if rows and list(rows[0]) != list(known[path.name]):
             wrong.append(f"other columns in {path.name}")
         if len(rows) > MOST_ROWS.get(path.name, 20000):
             wrong.append(f"too many rows in {path.name}")
-        for column in NAME_COLUMNS:
-            names |= {part for r in rows for part in r.get(column, "").split(" + ") if part}
+        texts = {part for r in rows for cell in r.values() for part in cell.split(" + ")}
+        names |= {
+            text for text in texts if text and not is_number(text)
+        }  # words like "rivals", too
     if len(names) > NAMES_ALLOWED:
         wrong.append(f"{len(names)} names of products")
     return wrong

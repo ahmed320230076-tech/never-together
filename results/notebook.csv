@@ -1,0 +1,31 @@
+support,what,notebook,mine
+0.010000,smallest count,100,100
+0.010000,frequent sets,124,124
+0.010000,rules with confidence 0.3,5,5
+0.010000,rules with confidence 0.5,0,0
+0.010000,rules with confidence 0.7,0,0
+0.020000,smallest count,200,200
+0.020000,frequent sets,42,42
+0.020000,rules with confidence 0.3,1,1
+0.020000,rules with confidence 0.5,0,0
+0.020000,rules with confidence 0.7,0,0
+0.050000,smallest count,500,500
+0.050000,frequent sets,8,8
+0.050000,rules with confidence 0.3,0,0
+0.050000,rules with confidence 0.5,0,0
+0.050000,rules with confidence 0.7,0,0
+0.010000,baskets with Banana,1403,1403
+0.010000,baskets with Bag of Organic Bananas,1194,1194
+0.010000,baskets with Organic Strawberries,815,815
+0.010000,baskets with Organic Baby Spinach,738,738
+0.010000,baskets with Bag of Organic Bananas + Organic Strawberries,250,250
+0.010000,baskets with Banana + Organic Avocado,183,183
+0.010000,baskets with Bag of Organic Bananas + Organic Hass Avocado,183,183
+0.010000,baskets with Bag of Organic Bananas + Organic Baby Spinach,159,159
+0.010000,baskets with Banana + Bag of Organic Bananas,1,1
+0.010000,frequent sets of size 1,106,106
+0.010000,frequent sets of size 2,18,18
+0.010000,frequent sets of size 3,0,0
+0.050000,frequent sets of size 2,0,0
+0.010000,largest confidence of a rule,0.370000,0.370000
+0.010000,the strongest rule is Organic Raspberries -> Bag of Organic Bananas,1,1

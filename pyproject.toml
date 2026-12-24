@@ -28,6 +28,7 @@ pythonpath = ["src", "experiments"]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
+extend-exclude = ["notebooks"]  # kept as it was
 src = ["src", "experiments"]
 
 [tool.ruff.lint]

@@ -11,14 +11,14 @@ import common
 from chance import the_baskets
 from common import TOP, aisles, halves, median
 from nevertogether.baskets import popular, sales
-from nevertogether.pairs import explained, judge
+from nevertogether.pairs import FRIEND, STRANGER, explained, judge
 from nevertogether.shops import find_shops, place
 
 NAME = "friends"
 FILES = {
     "friends.csv": (
         "setting seed least kind pairs same_aisle near near_same_aisle "
-        "ratio ratio_with_shops explained".split()
+        "ratio ratio_with_shops explained together expected with_shops over".split()
     ),
     "named_pairs.csv": (
         "list rank product_1 product_2 together expected with_shops kind same_aisle".split()
@@ -87,7 +87,11 @@ def groups(table):
 
 
 def kind_rows(setting, seed, table, same, rng):
-    """friends.csv: how many pairs of each group, how many share an aisle, and typical values."""
+    """friends.csv: how many pairs of each group, how many share an aisle, and typical values.
+
+    Then the sums of together, expected and with_shops, which count in baskets, and `over`: the
+    share of the pairs that are still over their limit with the shops known, luck or not.
+    """
     count, E, with_shops = table["together"], table["expected"], table["with_shops"]
     part, rows = explained(count, E, with_shops), []
     for least in LEASTS:
@@ -97,7 +101,13 @@ def kind_rows(setting, seed, table, same, rng):
             counts = (len(here), int(same[here].sum()), len(near), int(same[near].sum()))
             met = here[with_shops[here] > 0]
             ratios = (median(count[here] / E[here]), median(count[met] / with_shops[met]))
-            rows.append((setting, seed, least, name, *counts, *ratios, median(part[here])))
+            sums = [int(count[here].sum()), float(E[here].sum()), float(with_shops[here].sum())]
+            if name.startswith("friends"):
+                over = count[here] > FRIEND * with_shops[here]
+            else:  # strangers and rivals
+                over = count[here] < STRANGER * with_shops[here]
+            typical = (*ratios, median(part[here]), *sums, float(over.mean()) if len(here) else None)
+            rows.append((setting, seed, least, name, *counts, *typical))
     return rows
 
 

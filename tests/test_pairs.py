@@ -1,9 +1,10 @@
 import numpy as np
+import pytest
 from conftest import from_lists, shops_from_labels, small_market
 
 from nevertogether.baskets import popular
 from nevertogether.market import market
-from nevertogether.pairs import classify, judge, together
+from nevertogether.pairs import classify, explained, judge, name_kinds, together
 from nevertogether.shops import find_shops, place
 
 
@@ -45,11 +46,12 @@ def test_shops_and_their_pairs():
     shops = find_shops(data.B)
     table = judge(data.B, popular(data.B, 100), place(shops, data.B))
     sold = truth.sold.astype(int)
-    apart = np.flatnonzero(table["kind"] == "cannot meet")
+    apart = np.flatnonzero(table["kind"] == "different shops")
     assert len(apart) > 100
-    # products that cannot meet are (almost always) sold in different shops
+    # Almost always no shop sells both. Never are both sold everywhere: in the other pairs one of
+    # the two is sold in one shop only, and the other mostly in the other shop.
     shared = (sold[:, table["i"][apart]] * sold[:, table["j"][apart]]).sum(axis=0)
-    assert np.mean(shared == 0) > 0.99
+    assert np.mean(shared == 0) > 0.9 and shared.max() == 1
 
 
 def hand_made_shops():
@@ -58,6 +60,9 @@ def hand_made_shops():
     Products 0, 1: independent in shop A.      2, 3: never together in shop A.
     Products 4, 5: always together in shop A.  6: shop A, 7: shop B.
     Products 8, 9: nearly all sales of 8 in A, of 9 in B, sometimes in the other.
+    Products 30, 31: shop A, together 8 times.  34, 35: shop B, together 48 times.
+    Products 32, 33: mostly A and mostly B, but 50 baskets of B hold both.
+    Products 36, 37: 36 in B, 37 more in A than in B, together 7 times.
     """
     lists = []
     for shop in (0, 1):
@@ -68,35 +73,108 @@ def hand_made_shops():
                 basket += [2] * (b % 3 == 0) + [3] * (b % 3 == 1)
                 basket += [4, 5] * (b % 5 == 0)
                 basket += [6] * (b % 3 == 0)
+                basket += [30] * (b % 3 == 0) + [31] * (b % 3 == 1 or b % 75 == 0)
+                basket += [32] * (b % 6 == 0) + [37] * (b % 5 < 2)
             else:
                 basket += [7] * (b % 3 == 0)
+                basket += [32] * (b % 28 == 1) + [33] * (b % 4 == 0 or b % 28 == 1)
+                basket += [34] * (b % 7 == 0)
+                basket += [35] * ((b % 7 == 0 and b < 336) or (b % 7 == 1 and b < 1064))
+                basket += [36] * (b % 7 == 2)
+                basket += [37] * ((b % 7 == 2 and b < 49) or (b % 7 == 3 and b < 1351))
             basket += [8] * (b % 2 == 0 if shop == 0 else b % 100 == 0)
             basket += [9] * (b % 2 == 0 if shop == 1 else b % 100 == 0)
             lists.append(basket)
-    B = from_lists(lists, 30)
+    B = from_lists(lists, 38)
     return B, shops_from_labels(B, np.repeat([0, 1], [600, 1400]))
+
+
+# (pair): first sight, kind, together, expected n_i n_j / 2000, the same summed over the shops
+BY_HAND = {
+    (0, 1): ("friends", "same shop", 150, 300 * 300 / 2000, 300 * 300 / 600),
+    (0, 4): ("friends", "same shop", 60, 300 * 120 / 2000, 300 * 120 / 600),  # both shop A
+    (4, 5): ("friends", "friends", 120, 120 * 120 / 2000, 120 * 120 / 600),
+    (34, 35): ("friends", "partly shops", 48, 200 * 200 / 2000, 200 * 200 / 1400),
+    (32, 33): ("neither", "friends", 50, 150 * 400 / 2000, 50 * 400 / 1400),
+    (2, 3): ("strangers", "rivals", 0, 200 * 200 / 2000, 200 * 200 / 600),
+    (6, 7): ("strangers", "different shops", 0, 200 * 467 / 2000, 0),
+    (8, 9): ("strangers", "different shops", 20, 314 * 706 / 2000, 300 * 6 / 600 + 14 * 700 / 1400),
+    (36, 37): ("strangers", "partly shops", 7, 200 * 440 / 2000, 200 * 200 / 1400),
+    (30, 31): ("neither", "rivals", 8, 200 * 208 / 2000, 200 * 208 / 600),
+}
 
 
 def test_every_kind_by_hand():
     B, shops = hand_made_shops()
-    table = judge(B, np.arange(30), place(shops, B))
-    found = kinds(table)
-    assert found[0, 1] == "neighbours"
-    assert found[2, 3] == "rivals"
-    assert found[4, 5] == "friends"
-    assert found[6, 7] == "cannot meet"
-    assert found[8, 9] == "strangers"
-    assert found[0, 4] == "neighbours"  # both only in shop A
-    row = list(found).index((0, 1))
-    assert table["together"][row] == 150
-    assert table["expected"][row] < 75 < table["with_shops"][row] * 0.6
+    table = judge(B, np.arange(38), place(shops, B))
+    rows = {pair: n for n, pair in enumerate(kinds(table))}
+    for pair, (first_sight, kind, count, E, with_shops) in BY_HAND.items():
+        n = rows[pair]
+        assert (table["first_sight"][n], table["kind"][n]) == (first_sight, kind), pair
+        assert table["together"][n] == count, pair
+        # A basket has only so many places, so the program expects a little less.
+        assert 0.9 * E < table["expected"][n] < E, pair
+        assert table["with_shops"][n] == pytest.approx(with_shops, rel=0.15, abs=0.01), pair
+    found = explained(table["together"], table["expected"], table["with_shops"])
+    assert found[rows[30, 31]] < -3  # (69 - 21) / (8 - 21): more remarkable than before
+    assert -1 < found[rows[32, 33]] < -0.5  # (14 - 30) / (50 - 30)
+    assert 0.1 < found[rows[34, 35]] < 0.35  # (29 - 20) / (48 - 20)
+    assert 0.4 < found[rows[36, 37]] < 0.5  # (29 - 44) / (7 - 44)
+    assert found[rows[8, 9]] > 1  # (10 - 111) / (20 - 111): the shops explain more than all
+
+
+def test_explained_by_hand():
+    together = np.array([300, 20, 0, 10, 50, 7])
+    E = np.array([100.0, 110.0, 20.0, 110.0, 50.0, 7.0])
+    with_shops = np.array([200.0, 10.0, 66.0, 110.0, 9.0, 7.0])
+    # half, 100 / 90, 46 / -20, nothing moved, and twice together as expected
+    assert list(explained(together, E, with_shops)) == [0.5, 100 / 90, -2.3, 0, 0, 0]
+
+
+def named(together, E, with_shops):
+    first_sight, kind = name_kinds(np.array([together]), np.array([E]), np.array([with_shops]))
+    return str(first_sight[0]), str(kind[0])
+
+
+def test_one_half_is_the_limit_on_both_sides():
+    # together 300, expected 100: half of the difference is explained at 200 with the shops
+    assert named(300, 100.0, 199.0) == ("friends", "partly shops")
+    assert named(300, 100.0, 200.0) == ("friends", "partly shops")  # not more than half
+    assert named(300, 100.0, 201.0) == ("friends", "same shop")
+    # together 15, expected 100: half is explained at 57.5
+    assert named(15, 100.0, 59.0) == ("strangers", "partly shops")  # 41 / 85
+    assert named(15, 100.0, 57.5) == ("strangers", "partly shops")
+    assert named(15, 100.0, 56.0) == ("strangers", "different shops")  # 44 / 85
+
+
+def test_the_kind_with_the_shops_goes_before_first_sight():
+    assert named(300, 100.0, 140.0) == ("friends", "friends")  # over twice 140
+    assert named(15, 100.0, 100.0) == ("strangers", "rivals")
+    assert named(30, 100.0, 40.0) == ("neither", "neither")
+    assert named(60, 100.0, 20.0) == ("neither", "friends")
+    assert named(30, 100.0, 200.0) == ("neither", "rivals")
+    assert named(19, 100.0, 2.0) == ("strangers", "friends")  # the other way round
+    assert named(30, 10.0, 200.0) == ("friends", "rivals")
+    assert named(3, 1.0, 9.0) == ("neither", "neither")  # both differences can be luck
 
 
 def test_without_shops_there_are_three_kinds():
     B, _ = hand_made_shops()
-    table = judge(B, np.arange(30))
+    table = judge(B, np.arange(38))
     assert set(table["kind"]) == {"friends", "strangers", "neither"}
+    assert list(table["first_sight"]) == list(table["kind"])
     assert np.all(np.isnan(table["with_shops"]))
+
+
+def test_with_one_shop_nothing_changes():
+    B, _ = hand_made_shops()
+    plain = judge(B, np.arange(38))
+    table = judge(B, np.arange(38), np.ones((B.shape[0], 1), np.float32))
+    np.testing.assert_allclose(table["with_shops"], plain["expected"])
+    renamed = np.where(plain["kind"] == "strangers", "rivals", plain["kind"])
+    np.testing.assert_array_equal(table["kind"], renamed)
+    np.testing.assert_array_equal(table["first_sight"], plain["kind"])
+    assert {"friends", "rivals"} <= set(table["kind"])
 
 
 def test_the_limits():

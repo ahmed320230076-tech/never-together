@@ -36,7 +36,7 @@ NAMES_ALLOWED = 300
 NAME_COLUMNS = ("product", "product_1", "product_2", "left", "right")
 MOST_ROWS = {
     "chance_pairs.csv": 630,
-    "named_pairs.csv": 72,
+    "named_pairs.csv": 84,
     "square.csv": 3540,
     "square_products.csv": 120,
     "own_products.csv": 50,
@@ -118,7 +118,8 @@ def test_jobs_of_the_full_run():
     assert {setting for setting, _ in jobs[1:]} == {*shops.RULES, *shops.PARTS}
     assert friends.jobs(False)[-1] == ("all", 0) and len(friends.jobs(False)) == 11
     assert rules.jobs(False) == [("1%", 0), ("0.5%", 0)]
-    assert len(speed.jobs(False)) == 12 and len(notebook.jobs(False)) == 1
+    assert speed.jobs(False)[-3:] == [("command", 0), ("command", 1), ("command", 2)]
+    assert len(speed.jobs(False)) == 5 * 3 and len(notebook.jobs(False)) == 1
     assert (chance.TRADES, chance.QUICK_BASKETS, notebook.ORDERS) == (12, 20000, 10000)
 
 
@@ -195,7 +196,10 @@ def test_the_usual_way_and_the_classes_against_a_second_count(made):
     count = together(B, top)[i, j]
     sold = sales(B)[top]
     usual = sold[i] * sold[j] / B.shape[0]
-    fair = expected(fit(B), top)[i, j]
+    model = fit(B)
+    fair = expected(model, top)[i, j]
+    P = model.table(top)[:, np.searchsorted(model.sizes, np.diff(B.indptr))]  # basket by basket
+    plain = (P @ P.T)[i, j]
     (way,) = [r for r in read(out, "chance.csv") if (r["data"], r["way"]) == ("real", "usual")]
     assert int(way["above"]) == np.sum(count > usual)
     for r in read(out, "chance_sizes.csv")[: len(chance.LEASTS)]:
@@ -204,6 +208,8 @@ def test_the_usual_way_and_the_classes_against_a_second_count(made):
         here = (fair >= least) & (fair < below)
         assert int(r["pairs"]) == here.sum()
         assert float(r["usual"]) == pytest.approx(usual[here].sum(), abs=1e-3)
+        assert float(r["plain"]) == pytest.approx(plain[here].sum(), abs=1e-3)
+        assert r["pairs"] == "0" or float(r["plain"]) > 1.01 * float(r["fair"])
 
 
 # shops
@@ -347,31 +353,108 @@ def test_kinds_add_up_and_agree_with_the_package(made):
     data, _, out = made
     rows = read(out, "friends.csv")
     number = {(r["setting"], r["seed"], r["least"], r["kind"]): int(r["pairs"]) for r in rows}
+    names = ["friends", "rivals", *friends.TABLE]
+    assert [r["kind"] for r in rows[: len(names)]] == names
     for run_of in (("direction", "0"), ("direction", "1"), ("all", "0")):
-        assert sum(number[(*run_of, "0", kind)] for kind in friends.KINDS) == all_pairs(data)
-        for kind in friends.KINDS:
-            assert number[(*run_of, "20", kind)] <= number[(*run_of, "0", kind)]
+        count = {name: number[(*run_of, "0", name)] for name in names}
+        assert all(number[(*run_of, "20", name)] <= count[name] for name in names)
+        for side, (stays, mostly) in friends.SIDES.items():
+            parts = (f"{side}: stay", f"{side}: {mostly}", f"{side}: partly shops")
+            # no pair of these baskets turns into the opposite
+            assert count[f"{side} at first sight"] == sum(count[part] for part in parts)
+            assert count[stays] == count[f"{side}: stay"] + count[f"{side}: only with shops"]
     B = data.B
     table = judge(B, popular(B, 1000))  # without shops
-    before = number["all", "0", "0", "friends"] + number["all", "0", "0", "neighbours"]
-    assert before == np.sum(table["kind"] == "friends")
-    apart = sum(number["all", "0", "0", kind] for kind in friends.STRANGERS)
-    assert apart == np.sum(table["kind"] == "strangers")
+    for side in friends.SIDES:
+        assert number["all", "0", "0", f"{side} at first sight"] == np.sum(table["kind"] == side)
     for r in rows:
         assert int(r["same_aisle"]) <= int(r["pairs"])
         assert int(r["near_same_aisle"]) <= int(r["near"]) <= 10 * int(r["pairs"])
+        assert (r["ratio"] == "") == (r["explained"] == "") == (r["pairs"] == "0")
+        if r["ratio"] and r["kind"].startswith("friends at"):
+            assert float(r["ratio"]) > 2
+        if r["ratio_with_shops"] and r["kind"] == "rivals":
+            assert float(r["ratio_with_shops"]) < 0.2
 
 
-def test_the_classes_of_the_kinds_go_by_the_expected_number_without_shops():
-    table = {
-        "expected": np.array([25.0, 5.0]),
-        "with_shops": np.array([1.0, 30.0]),
-        "kind": np.array(["friends", "friends"]),
-    }
-    same = np.array([True, False])
+def hand_table(*rows):
+    """A table of pairs from rows (first_sight, kind, together, expected, with_shops)."""
+    names = ("first_sight", "kind", "together", "expected", "with_shops")
+    table = {name: np.array(column) for name, column in zip(names, zip(*rows), strict=True)}
+    return table | {"i": np.arange(len(rows)), "j": np.arange(len(rows)) + 1}
+
+
+def test_the_rows_of_friends_csv_by_hand():
+    table = hand_table(
+        ("friends", "friends", 40, 10.0, 15.0),  # 4 times, 2.67 with the shops, 1/6 explained
+        ("friends", "friends", 90, 30.0, 30.0),  # 3, 3, 0
+        ("friends", "same shop", 50, 10.0, 40.0),  # 5, 1.25, 0.75
+        ("friends", "friends", 100, 25.0, 40.0),  # 4, 2.5, 0.2
+        ("strangers", "different shops", 0, 30.0, 0.0),  # 0, no ratio, 1
+        ("strangers", "different shops", 2, 40.0, 2.0),  # 0.05, 1, 1
+        ("neither", "friends", 24, 18.0, 6.0),  # new: 1.33, 4, -2
+        ("friends", "partly shops", 33, 11.0, 20.0),
+        ("strangers", "rivals", 0, 50.0, 40.0),
+        ("neither", "rivals", 3, 10.0, 90.0),
+        ("strangers", "partly shops", 7, 44.0, 25.0),
+    )
+    same = np.arange(11) % 2 == 0
     rows = friends.kind_rows("all", 0, table, same, np.random.default_rng(0))
-    found = {(least, kind): (pairs, aisle) for _, _, least, kind, pairs, aisle, _, _ in rows}
-    assert found[0, "friends"] == (2, 1) and found[20, "friends"] == (1, 1)
+    found = {(least, kind): rest for _, _, least, kind, *rest in rows}
+    pairs = {kind: rest[0] for (least, kind), rest in found.items() if least == 0}
+    assert pairs == {
+        "friends": 4,
+        "rivals": 2,
+        "friends at first sight": 5,
+        "friends: stay": 3,
+        "friends: same shop": 1,
+        "friends: partly shops": 1,
+        "friends: only with shops": 1,
+        "strangers at first sight": 4,
+        "strangers: stay": 1,
+        "strangers: different shops": 2,
+        "strangers: partly shops": 1,
+        "strangers: only with shops": 1,
+    }
+    # pairs, in one aisle, then the three medians (the means would be others)
+    assert found[0, "friends: stay"][:2] == [3, 1]
+    assert found[0, "friends: stay"][-3:] == pytest.approx([4, 40 / 15, 1 / 6])
+    assert found[20, "friends: stay"][:2] == [2, 0]  # expected 20 or more without the shops
+    assert found[20, "friends: stay"][-3:] == pytest.approx([3.5, 2.75, 0.1])
+    # with_shops 0 has no ratio with the shops, but counts for the others
+    assert found[0, "strangers: different shops"][-3:] == pytest.approx([0.025, 1, 1])
+    assert found[0, "friends: only with shops"][-3:] == pytest.approx([24 / 18, 4, -2])
+    assert found[20, "strangers: only with shops"] == [0, 0, 0, 0, None, None, None]
+
+
+def test_the_seven_lists_by_hand():
+    table = hand_table(
+        ("strangers", "rivals", 1, 50.0, 40.0),
+        ("neither", "rivals", 3, 10.0, 90.0),
+        ("neither", "rivals", 4, 10.0, 100.0),
+        ("strangers", "different shops", 0, 70.0, 2.0),
+        ("strangers", "partly shops", 5, 90.0, 60.0),
+        ("strangers", "different shops", 1, 60.0, 1.0),
+        ("friends", "same shop", 80, 9.0, 60.0),
+        ("friends", "same shop", 95, 8.0, 70.0),
+        ("friends", "friends", 70, 7.0, 8.0),
+        ("neither", "friends", 75, 60.0, 20.0),
+        ("friends", "partly shops", 500, 200.0, 280.0),
+    )
+    same = np.arange(11) == 2
+    names = [f"p{n}" for n in range(12)]
+    lists = defaultdict(list)
+    for title, _, first, *_ in friends.named_rows(table, same, names):
+        lists[title].append(int(first[1:]))
+    assert lists == {
+        "never": [4, 3, 5, 0],
+        "rivals": [2, 1, 0],
+        "rivals apart": [1, 0],
+        "new rivals": [2, 1],
+        "different shops": [3, 5],
+        "friends": [9, 8],
+        "same shop": [7, 6],
+    }
 
 
 def test_named_pairs_come_in_order_with_their_aisles(made):
@@ -385,8 +468,9 @@ def test_named_pairs_come_in_order_with_their_aisles(made):
         one, other = column[r["product_1"]], column[r["product_2"]]
         assert int(r["same_aisle"]) == int(aisle[one] == aisle[other])
         assert int(r["together"]) == int(data.B[:, [one]].multiply(data.B[:, [other]]).sum())
-    assert {"never", "cannot meet", "friends"} <= set(lists)
-    value = {"never": "expected", "rivals": "with_shops", "friends": "together"}
+    assert {"never", "different shops", "friends"} <= set(lists)
+    value = {"never": "expected", "different shops": "expected", "friends": "together"}
+    value |= {"rivals": "with_shops", "new rivals": "with_shops", "same shop": "together"}
     for title, here in lists.items():
         assert [int(r["rank"]) for r in here] == list(range(1, len(here) + 1))
         assert len(here) <= friends.LISTED
@@ -394,7 +478,8 @@ def test_named_pairs_come_in_order_with_their_aisles(made):
             found = [float(r[value[title]]) for r in here]
             assert found == sorted(found, reverse=True)
     assert all(r["same_aisle"] == "0" for r in lists["rivals apart"])
-    assert all(r["kind"] in friends.STRANGERS for r in lists["never"])
+    strange = {"rivals", "different shops", "partly shops", "friends"}
+    assert all(r["kind"] in strange for r in lists["never"])
 
 
 def test_the_squares(made):
@@ -508,6 +593,23 @@ def test_the_notebook_and_the_speed_count_the_same_sets(made):
     assert found["0.020000", "FP-Growth"] == int(mine["0.020000", "frequent sets"])
     for support in ("0.020000", "0.010000"):
         assert 0 < found[support, "matrix"] <= found[support, "FP-Growth"]
+
+
+def test_the_command_is_timed_as_a_user_runs_it(made, monkeypatch, capsys):
+    data, folder, out = made
+    (row,) = read(out, "command.csv")
+    assert float(row["seconds"]) > 0
+    calls = []
+    monkeypatch.setattr(common, "real_files", lambda: (folder / "a.csv", folder / "p.csv"))
+    monkeypatch.setattr(speed, "real_files", common.real_files)
+    monkeypatch.setattr(speed.cli, "main", lambda argv: calls.append(argv) or print("said"))
+    assert speed.run("command", 7, False)["command.csv"][0][0] == 7
+    assert calls == [[str(folder / "a.csv"), "--basket", "order_id", "--product", "product_id",
+                      "--names", str(folder / "p.csv")]]  # fmt: skip
+    assert capsys.readouterr().out == ""  # what the command says is not shown
+    monkeypatch.setattr(speed.cli, "main", lambda argv: 2)
+    with pytest.raises(RuntimeError, match="ended with 2"):
+        speed.run("command", 0, False)
 
 
 def test_the_matrix_counts_sets_of_one_and_two():

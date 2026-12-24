@@ -57,6 +57,22 @@ async function play(hold) {
   await frame(); // the still picture at the end stays for a while
   clock += hold;
 }
+/* The search runs in short steps with the page drawn in between. Here they are held back and run one by one, so that
+   every cut gets its picture, however fast the computer is. */
+async function search() {
+  await run(`window.steps = []; window.timeout = setTimeout; window.setTimeout = (step) => steps.push(step)`);
+  await click("#find");
+  let told = 0;
+  while (await run(`steps.length > 0`)) {
+    await run(`steps.shift()()`);
+    const cuts = await run(`document.querySelectorAll("#cuts li").length`);
+    if (cuts === told) continue;
+    told = cuts;
+    await frame();
+    clock += 800; // time to read the line
+  }
+  await run(`window.setTimeout = timeout`);
+}
 const top = (selector) => run(`document.querySelector("${selector}").getBoundingClientRect().top + scrollY`);
 const bottom = (selector) => run(`document.querySelector("${selector}").getBoundingClientRect().bottom + scrollY`);
 
@@ -78,9 +94,9 @@ try {
   clip = { x: 0, y, width: 720, height: Math.ceil(await bottom(".legend")) + 10 - y, scale: 1 };
   await run(`window.next = null; window.requestAnimationFrame = (draw) => { next = draw; return 1; }`);
   await play(2200); // noise
-  await click("#find");
+  await search();
   await until(ready);
-  await play(3000); // the blocks
+  await play(3000); // the rows move into blocks
   await click("#take");
   await play(2800); // the rivals and friends that stay
   await click("#truth");

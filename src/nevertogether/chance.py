@@ -100,8 +100,8 @@ def luck(together, E):
     """ln of the probability of so few (together <= E) or so many (together > E) by luck.
 
     The number of baskets with both is taken as a Poisson number with mean E. In shuffled baskets
-    it spreads less than that, so the test is on the careful side. The result is a logarithm, so a
-    tiny probability does not become 0.
+    it spreads about as much where E is small, and less where E is large, so there the test is on
+    the careful side. The result is a logarithm, so a tiny probability does not become 0.
     """
     k, E = np.broadcast_arrays(np.asarray(together, np.float64), np.asarray(E, np.float64))
     E = np.maximum(E, 1e-300)

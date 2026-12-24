@@ -2,6 +2,10 @@
 
 Without tastes every friend or rival is invented. Tastes are no fault of the method: they make
 products avoid each other or come together, also when the shops are known to be the true ones.
+
+In "three shops, no tastes" nothing but the shops is at work, so whatever stands out at first sight
+is their doing or luck. How much of it does `explained` say is theirs? That is the most it can say
+of the real baskets, too.
 """
 
 import numpy as np
@@ -9,7 +13,7 @@ import numpy as np
 import common
 import planted
 from nevertogether.market import market
-from nevertogether.pairs import classify
+from nevertogether.pairs import explained
 from nevertogether.shops import find_shops, place
 
 NAME = "null"
@@ -25,6 +29,8 @@ FILES = {
         "strangers_without",
         "friends_true",
         "rivals_true",
+        "explained_friends",
+        "explained_strangers",
     )
 }
 THREE = planted.MIDDLE["shops"]
@@ -58,7 +64,8 @@ def run(setting, seed, quick):
     true_shops = len(values["shops"])
     shops = find_shops(data.B)
     found = planted.judged(data.B, place(shops, data.B))
-    friends, strangers = classify(found["together"], found["expected"])
+    first = {side: found["first_sight"] == side for side in ("friends", "strangers")}
+    part = explained(found["together"], found["expected"], found["with_shops"])
     known = planted.judged(data.B, np.eye(true_shops, dtype=np.float32)[truth.shop])
     row = (
         setting,
@@ -67,9 +74,9 @@ def run(setting, seed, quick):
         len(shops.shares),
         count(found, "friends"),
         count(found, "rivals"),
-        int(friends.sum()),
-        int(strangers.sum()),
+        *(int(chosen.sum()) for chosen in first.values()),
         count(known, "friends"),
         count(known, "rivals"),
+        *(common.median(part[chosen]) for chosen in first.values()),
     )
     return {"null.csv": [row]}

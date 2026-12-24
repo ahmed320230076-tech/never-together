@@ -248,3 +248,25 @@ def test_the_counts_without_shops_of_null(monkeypatch):
     assert row["true_shops"] == 3 and row["shops"] == 1
     assert row["friends"] == row["friends_without"] > row["friends_true"] == 0
     assert row["rivals"] == row["strangers_without"] > row["rivals_true"] == 0
+    # One shop explains nothing.
+    assert row["explained_friends"] == pytest.approx(0, abs=1e-6)
+    assert row["explained_strangers"] == pytest.approx(0, abs=1e-6)
+
+
+def test_what_the_shops_explain_where_only_shops_are_at_work(monkeypatch):
+    # The finder is given the truth, so the typical pair can be worked out without it.
+    data, truth = market(1000, **null.parameters("three shops, no tastes", True))
+    share = np.eye(3, dtype=np.float32)[truth.shop]
+    monkeypatch.setattr(null, "place", lambda shops, B: share)
+    ((row,),) = null.run("three shops, no tastes", 1000, True).values()
+    row = dict(zip(null.FILES["null.csv"], row))
+    table = judge(data.B, np.arange(200), share)
+    for side in ("friends", "strangers"):
+        here = table["first_sight"] == side
+        k, E, W = (table[name][here] for name in ("together", "expected", "with_shops"))
+        assert row[f"explained_{side}"] == pytest.approx(np.median((W - E) / (k - E)))
+    assert row["explained_friends"] > 0.5 and 0.9 < row["explained_strangers"] < 1.1
+    monkeypatch.setattr(null, "market", lambda seed, **_: market(seed, 100, 50, (1.0,), rivals=0))
+    monkeypatch.setattr(null, "place", lambda shops, B: np.ones((100, 1), np.float32))
+    ((row,),) = null.run("one shop", 1000, True).values()  # far too few baskets for any pair
+    assert row[-2:] == (None, None)

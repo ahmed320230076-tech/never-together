@@ -14,10 +14,11 @@
 starting from products that almost never lie in one basket. Then it can tell real rivals from products that are just not sold in
 the same place.</p>
 <p class="small">These baskets are made up, so that the truth is known. Five pairs of rivals (one is bought instead of the other) and five
-pairs of friends are planted in them.</p>
+pairs of friends are planted in them. The first baskets were picked because the story works well with them. <b>New baskets</b>
+brings others.</p>
 
 <div class="controls">
-  <label>Shops
+  <label class="field">Shops
     <select id="shops">
       <option value="1">1</option>
       <option value="2">2</option>
@@ -25,10 +26,11 @@ pairs of friends are planted in them.</p>
       <option value="4">4</option>
     </select>
   </label>
-  <label><span>Baskets <output id="baskets-value" for="baskets"></output></span>
+  <div class="field">
+    <span><label for="baskets">Baskets</label> <output id="baskets-value" for="baskets"></output></span>
     <input id="baskets" type="range" min="0" max="3" step="1">
-  </label>
-  <label>Tastes
+  </div>
+  <label class="field">Tastes
     <select id="tastes">
       <option value="none">none</option>
       <option value="normal">normal</option>
@@ -45,7 +47,8 @@ pairs of friends are planted in them.</p>
   <button id="again" type="button">Start again</button>
 </div>
 
-<div id="story" role="status" aria-live="polite">
+<!-- Not atomic: a new line is read alone. -->
+<div id="story" role="status" aria-live="polite" aria-atomic="false">
   <p id="message"></p>
   <p id="friends"></p>
   <p id="rivals"></p>
@@ -53,7 +56,7 @@ pairs of friends are planted in them.</p>
 </div>
 
 <figure>
-  <canvas id="square" tabindex="0" role="img" aria-label="The square of all pairs of products"></canvas>
+  <canvas id="square" tabindex="0" role="application" aria-label="The square of all pairs of products"></canvas>
   <div class="legend" aria-hidden="true">
     <span class="bar"></span>
     <span class="words-of-bar"><span>8 times less</span><span>as chance says</span><span>8 times more</span></span>
@@ -86,18 +89,27 @@ pairs of friends are planted in them.</p>
     share that belongs to the shop, and the shops are added.</p>
     <p>Two products are called friends if they meet more than twice as often as expected, and rivals (they avoid each other) if they
     meet less than a fifth as often, and in both cases only if luck alone would hardly ever do that: the limit is 0.01 divided
-    by the 1,770 pairs.</p>
-    <p>The rule for a cut: a product belongs to one side if at least 99% of its sales are there (judged are products sold at
-    least 30 times and expected at least 10 times on the smaller side). The cut is kept if each side has at least 3 such products,
-    and together they are at least 15% of the judged ones. Parts with fewer than 200 baskets are not cut. Up to six pairs that almost
-    never meet and two random splits are tried as starts, and the one with the most such products wins.</p>
-    <p id="tried"></p>
+    by the 1,770 pairs. Luck is taken from the Poisson distribution.</p>
+    <p>A pair with fewer than 3 baskets, both seen and expected, stays without colour.</p>
+    <p>The rule for a cut: a product belongs to one side if at least 99% of its sales are there. Judged are products sold at least
+    30 times and expected at least 10 times on the smaller side, going by that side's share of all sold items.</p>
+    <p>The cut is kept if each side has at least 3 such products, and together they are at least 15% of the judged ones. Parts
+    with fewer than 200 baskets are not cut.</p>
+    <p>A cut is tried from up to 6 pairs, each expected at least 5 times and met at most 2% as often as by chance, and from 2
+    random splits. A start with at least 3 such products on each side comes first, then the one with the most.</p>
+    <p>For a pair, the first shares come from one product against the other, then 30 rounds of the usual mixture of two groups
+    (EM) follow. A random split gets 40 rounds.</p>
+    <p>At the end all shops compete for every basket for 10 rounds. A basket's share in a shop: how likely its products are there
+    and how large the shop is, compared with the other shops.</p>
   </details>
+  <p class="small">In made-up markets with several shops, the shops explain most pairs that looked like friends. In the real orders of
+      the README it is different: there the shops explain most of what never meets, but few of the friends.</p>
 </section>
 
 <footer class="small">Everything is calculated on your computer. Nothing is loaded from the network.</footer>
 </main>
 <script src="baskets.js"></script>
+<script src="words.js"></script>
 <script src="page.js"></script>
 </body>
 </html>

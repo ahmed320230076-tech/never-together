@@ -11,22 +11,38 @@ import numpy as np
 
 import common
 from chance import the_baskets
-from common import TOP, halves
+from common import TOP, halves, median
 from nevertogether.baskets import popular, sales
-from nevertogether.pairs import judge
+from nevertogether.pairs import explained, judge
 from nevertogether.shops import find_shops, place
 
 NAME = "friends"
 FILES = {
-    "friends.csv": "setting seed least kind pairs same_aisle near near_same_aisle".split(),
+    "friends.csv": (
+        "setting seed least kind pairs same_aisle near near_same_aisle "
+        "ratio ratio_with_shops explained".split()
+    ),
     "named_pairs.csv": (
         "list rank product_1 product_2 together expected with_shops kind same_aisle".split()
     ),
     "square.csv": "picture row column ratio ratio_with_shops kind".split(),
     "square_products.csv": "picture place shop share".split(),
 }
-KINDS = ("friends", "neighbours", "rivals", "cannot meet", "strangers", "neither")
-STRANGERS = ("rivals", "cannot meet", "strangers")  # strangers as long as no shop is known
+# For each side of first sight: the kind of a pair that stays, and the kind the shops explain.
+SIDES = {"friends": ("friends", "same shop"), "strangers": ("rivals", "different shops")}
+# The rows of friends.csv that the friends table shows, in its order, with their names there.
+TABLE = {
+    "friends at first sight": "Friends at first sight",
+    "friends: stay": "of these: still friends",
+    "friends: same shop": "of these: mostly the same shop",
+    "friends: partly shops": "of these: in between",
+    "friends: only with shops": "Friends only seen with the shops known",
+    "strangers at first sight": "Strangers at first sight",
+    "strangers: stay": "of these: rivals",
+    "strangers: different shops": "of these: mostly different shops",
+    "strangers: partly shops": "of these: in between",
+    "strangers: only with shops": "Rivals only seen with the shops known",
+}
 LEASTS = (0, 20)  # of the fair expected number
 NEAR, WITHIN = 10, 0.1  # random pairs for each pair, with an expected number this close
 LISTED = 12
@@ -69,30 +85,49 @@ def near_pairs(E, rows, rng):
     return np.repeat(rows, NEAR), order[drawn.ravel()]
 
 
+def groups(table):
+    """{row of friends.csv: yes or no for every pair of the table}."""
+    kind = table["kind"]
+    found = {name: kind == name for name in ("friends", "rivals")}
+    for side, (stays, mostly) in SIDES.items():
+        seen = table["first_sight"] == side
+        found[f"{side} at first sight"] = seen
+        found[f"{side}: stay"] = seen & (kind == stays)
+        found[f"{side}: {mostly}"] = seen & (kind == mostly)
+        found[f"{side}: partly shops"] = seen & (kind == "partly shops")
+        found[f"{side}: only with shops"] = ~seen & (kind == stays)
+    return found
+
+
 def kind_rows(setting, seed, table, same, rng):
-    """friends.csv: how many pairs of each kind, and how many of them share an aisle."""
-    E, rows = table["expected"], []
+    """friends.csv: how many pairs of each group, how many share an aisle, and typical values."""
+    count, E, with_shops = table["together"], table["expected"], table["with_shops"]
+    part, rows = explained(count, E, with_shops), []
     for least in LEASTS:
-        for kind in KINDS:
-            here = np.flatnonzero((E >= least) & (table["kind"] == kind))
+        for name, chosen in groups(table).items():
+            here = np.flatnonzero((E >= least) & chosen)
             _, near = near_pairs(E, here, rng)
             counts = (len(here), int(same[here].sum()), len(near), int(same[near].sum()))
-            rows.append((setting, seed, least, kind, *counts))
+            met = here[with_shops[here] > 0]
+            ratios = (median(count[here] / E[here]), median(count[met] / with_shops[met]))
+            rows.append((setting, seed, least, name, *counts, *ratios, median(part[here])))
     return rows
 
 
 def named_rows(table, same, names):
-    """named_pairs.csv: the largest pairs of six lists."""
+    """named_pairs.csv: the largest pairs of seven lists."""
     kind, count = table["kind"], table["together"]
     E, with_shops = table["expected"], table["with_shops"]
+    never = table["first_sight"] == "strangers"
     rivals = kind == "rivals"
     lists = (
-        ("never", np.isin(kind, STRANGERS), E),
+        ("never", never, E),
         ("rivals", rivals, with_shops),
         ("rivals apart", rivals & ~same, with_shops),
-        ("cannot meet", kind == "cannot meet", E),
+        ("new rivals", rivals & ~never, with_shops),
+        ("different shops", kind == "different shops", E),
         ("friends", kind == "friends", count),
-        ("neighbours", kind == "neighbours", count),
+        ("same shop", kind == "same shop", count),
     )
     rows = []
     for title, chosen, value in lists:

@@ -1,16 +1,17 @@
 """Which pairs of products are friends, which are strangers, and why.
 
-friends       together more than twice as often as expected, and not by luck
-strangers     together less than a fifth as often as expected, and not by luck
-neither       the rest
+At first sight, without the shops:
+friends          together more than twice as often as expected, and not by luck
+strangers        together less than a fifth as often as expected, and not by luck
+neither          the rest
 
-With shops, "expected" is also counted shop by shop, and a pair gets one of these:
-
-friends       friends with and without the shops
-neighbours    friends only until the shops are known: they are sold in the same shop
-rivals        strangers with and without the shops: one may be bought instead of the other
-cannot meet   strangers without shops, expected less than 3 times with them: different shops
-strangers     the other strangers without shops: the shops explain a part of it
+With shops, "expected" is counted shop by shop, and the pair gets its kind:
+friends          as above, with the shops known (friends at first sight or not)
+rivals           as "strangers" above, with the shops known: one may be bought instead of the other
+same shop        friends at first sight only, and the shops explain more than half of it
+different shops  strangers at first sight only, and the shops explain more than half of it
+partly shops     friends or strangers at first sight only, and no more than half is explained
+neither          the rest
 
 The table cannot say why two rivals avoid each other. Two brands of milk do, but so do products
 for different customers or errands, such as fresh spinach and cola.
@@ -23,7 +24,7 @@ from .chance import expected, fit, luck
 FRIEND = 2.0  # more than this times the expected number
 STRANGER = 0.2  # less than this times the expected number
 RISK = 0.01  # shared by all pairs: chance that even one is called wrongly by luck
-CANNOT_MEET = 3.0  # expected baskets below this: the two can hardly meet
+MOSTLY = 0.5  # the shops are the reason when they explain more than this part
 
 
 def together(B, products):
@@ -49,6 +50,33 @@ def classify(together, E):
     return friend, stranger
 
 
+def explained(together, expected, with_shops):
+    """The part of the difference from chance that the shops explain: 0 nothing, 1 all of it.
+
+    Below 0 the shops make the pair even more remarkable. 0 where together is as expected.
+    """
+    difference = np.subtract(together, expected, dtype=np.float64)
+    moved = np.subtract(with_shops, expected, dtype=np.float64)
+    return np.divide(moved, difference, out=np.zeros_like(difference), where=difference != 0)
+
+
+def name_kinds(together, E, with_shops=None):
+    """(first_sight, kind) of every pair. Without with_shops the two are the same."""
+    friend, stranger = classify(together, E)
+    first_sight = np.full(len(together), "neither", dtype="<U15")
+    first_sight[friend], first_sight[stranger] = "friends", "strangers"
+    if with_shops is None:
+        return first_sight, first_sight.copy()
+    still_friend, rival = classify(together, with_shops)
+    mostly = explained(together, E, with_shops) > MOSTLY
+    kind = np.full(len(together), "neither", dtype="<U15")
+    kind[friend | stranger] = "partly shops"
+    kind[friend & mostly] = "same shop"
+    kind[stranger & mostly] = "different shops"
+    kind[still_friend], kind[rival] = "friends", "rivals"  # these go before the three above
+    return first_sight, kind
+
+
 def _expected_with_shops(B, products, share):
     """Sum over the shops of the expected number, each basket counted by its share of the shop."""
     total = 0
@@ -61,28 +89,20 @@ def judge(B, products, share=None):
     """A table of all pairs of these products, as a dict of arrays of one length.
 
     `share` (baskets x shops) says how much of every basket belongs to each shop, as shops.place
-    does. Without it, with_shops is NaN and kind knows only friends, strangers and neither.
-    i and j are columns of B.
+    does. Without it, with_shops is NaN and kind is first_sight. i and j are columns of B.
     """
     products = np.asarray(products)
     a, b = np.triu_indices(len(products), 1)
     count = together(B, products)[a, b].astype(np.int64)
     E = expected(fit(B), products)[a, b]
-    friend, stranger = classify(count, E)
-    kind = np.full(len(a), "neither", dtype="<U11")
-    kind[friend], kind[stranger] = "friends", "strangers"
-    with_shops = np.full(len(a), np.nan)
-    if share is not None:
-        with_shops = _expected_with_shops(B, products, share)[a, b]
-        still_friend, still_stranger = classify(count, with_shops)
-        kind[friend & ~still_friend] = "neighbours"
-        kind[stranger & still_stranger] = "rivals"
-        kind[stranger & (with_shops < CANNOT_MEET)] = "cannot meet"
+    with_shops = None if share is None else _expected_with_shops(B, products, share)[a, b]
+    first_sight, kind = name_kinds(count, E, with_shops)
     return {
         "i": products[a],
         "j": products[b],
         "together": count,
         "expected": E,
-        "with_shops": with_shops,
+        "with_shops": np.full(len(a), np.nan) if with_shops is None else with_shops,
+        "first_sight": first_sight,
         "kind": kind,
     }

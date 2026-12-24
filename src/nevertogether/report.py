@@ -6,8 +6,27 @@ import numpy as np
 
 from .baskets import popular, sales
 from .market import right_share
-from .pairs import CANNOT_MEET, least_expected
+from .pairs import least_expected
 from .shops import place
+
+# For each side of first sight: the first sentence, the kind of a pair that stays, the kind of the
+# other side, the kind that the shops explain and the words for it.
+SIDES = {
+    "friends": (
+        "At first sight, without the shops, {} looked like friends.",
+        "friends",
+        "rivals",
+        "same shop",
+        "together mostly because the same shop sells them",
+    ),
+    "strangers": (
+        "At first sight, {} seemed to avoid each other.",
+        "rivals",
+        "friends",
+        "different shops",
+        "apart mostly because different shops sell them",
+    ),
+}
 
 
 def _count(number, one, many=None):
@@ -93,47 +112,38 @@ def _friend_lines(data, table, expected, show, several):
     ]
 
 
-def _neighbour_lines(data, table, show):
-    rows = np.flatnonzero(table["kind"] == "neighbours")
-    before = len(rows) + int(np.sum(table["kind"] == "friends"))
-    if not before:
-        return ["Only neighbours: there is no friendship that the shops could explain."]
-    seen = _count(before, "friendship")
-    verb = "disappears" if len(rows) == 1 else "disappear"
-    number = f"{len(rows):,d}" if len(rows) else "none"
-    head = (
-        f"Only neighbours: of {seen} seen without the shops, {number} {verb} "
-        "when the shops are known."
-    )
-    lines = [head]
-    for n in _largest(rows, table["together"] - table["expected"], show):
-        names = f"{data.products[table['i'][n]]} | {data.products[table['j'][n]]}"
-        lines.append(
-            f"  {names}: {table['together'][n]:,d} together, "
-            f"{_number(table['expected'][n])} expected without shops, "
-            f"{_number(table['with_shops'][n])} with them"
-        )
-    return lines
-
-
-def _stranger_lines(table):
-    """What became of the pairs that seemed to avoid each other before the shops were known."""
-    rivals, apart, between = (
-        int(np.sum(table["kind"] == kind)) for kind in ("rivals", "cannot meet", "strangers")
-    )
-    seen = rivals + apart + between
-    if not seen:
-        return ["Different shops: without the shops, no pair seemed to avoid each other."]
-    lines = [
-        f"Different shops: without the shops, {_count(seen, 'pair')} seemed to avoid each other."
-    ]
-    if rivals:
-        lines.append(f"  {rivals:,d} still {'does' if rivals == 1 else 'do'}: the rivals above.")
-    if apart:
-        few = f"expected less than {CANNOT_MEET:.0f} times with the shops known"
-        lines.append(f"  {apart:,d} can hardly meet: {few}.")
+def _first_sight_lines(data, table, side, show):
+    """What became of the pairs that looked like friends, or strangers, without the shops."""
+    start, stays, other, reason, words = SIDES[side]
+    seen = table["first_sight"] == side
+    total = int(seen.sum())
+    if not total:
+        return [start.format("no pair")]
+    lines = [start.format(_count(total, "pair"))]
+    for kind, one, many in (
+        (stays, "pair still does", "pairs still do"),
+        (other, "pair is the other way round", "pairs are the other way round"),
+    ):
+        number = int(np.sum(seen & (table["kind"] == kind)))
+        if number:
+            who = "it is" if number == 1 else "they are"
+            lines.append(f"  {_count(number, one, many)}: {who} among the {kind} above.")
+    rows = np.flatnonzero(seen & (table["kind"] == reason))
+    if len(rows):
+        lines.append(f"  {_count(len(rows), 'pair is', 'pairs are')} {words}.")
+    between = int(np.sum(seen & (table["kind"] == "partly shops")))
     if between:
-        lines.append(f"  {between:,d} in between: the shops explain a part of it.")
+        counted = _count(between, "pair is", "pairs are")
+        lines.append(f"  {counted} in between: the shops explain less than half of it.")
+    if len(rows) and show:
+        lines.append("That pair:" if len(rows) == 1 else f"The largest of the {len(rows):,d}:")
+        for n in _largest(rows, np.abs(table["together"] - table["expected"]), show):
+            names = f"{data.products[table['i'][n]]} | {data.products[table['j'][n]]}"
+            lines.append(
+                f"  {names}: {table['together'][n]:,d} together, "
+                f"{_number(table['expected'][n])} expected at first sight, "
+                f"{_number(table['with_shops'][n])} with the shops"
+            )
     return lines
 
 
@@ -158,8 +168,8 @@ def pair_lines(data, shops, table, top, show):
     lines += ["", *_rival_lines(data, table, expected, show, several)]
     lines += ["", *_friend_lines(data, table, expected, show, several)]
     if several:
-        lines += ["", *_neighbour_lines(data, table, show)]
-        lines += ["", *_stranger_lines(table)]
+        for side in SIDES:
+            lines += ["", *_first_sight_lines(data, table, side, show)]
     return lines
 
 
@@ -194,7 +204,8 @@ def save_csv(path, data, table):
     """One line for every pair that is not "neither"."""
     with open(path, "w", newline="", encoding="utf-8") as file:
         writer = csv.writer(file, lineterminator="\n")
-        writer.writerow(["product_a", "product_b", "together", "expected", "with_shops", "kind"])
+        header = ["product_a", "product_b", "together", "expected", "with_shops"]
+        writer.writerow([*header, "first_sight", "kind"])
         rows = np.flatnonzero(table["kind"] != "neither")
         for n in rows:
             writer.writerow(
@@ -204,6 +215,7 @@ def save_csv(path, data, table):
                     table["together"][n],
                     f"{table['expected'][n]:.6g}",
                     f"{table['with_shops'][n]:.6g}",
+                    table["first_sight"][n],
                     table["kind"][n],
                 ]
             )

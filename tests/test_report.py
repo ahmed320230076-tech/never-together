@@ -21,23 +21,40 @@ def data_of(B):
     return Baskets(B, [f"p{i}" for i in range(B.shape[1])], list(range(B.shape[0])))
 
 
+# The first sight of a kind, where only one is possible or usual.
+FIRST_SIGHT = {
+    "friends": "friends",
+    "same shop": "friends",
+    "rivals": "strangers",
+    "different shops": "strangers",
+    "neither": "neither",
+}
+
+
 def table_of(kinds, together=28, expected=3090.0, with_shops=2.0):
-    """A table with one row for each kind, all of the pair (0, 1)."""
+    """A table with one row for each kind, all of the pair (0, 1).
+
+    A kind may be given as (first sight, kind), if its first sight is not the usual one.
+    """
     n = len(kinds)
+    both = [k if isinstance(k, tuple) else (FIRST_SIGHT[k], k) for k in kinds]
     return {
         "i": np.zeros(n, int),
         "j": np.ones(n, int),
         "together": np.full(n, together),
         "expected": np.full(n, expected),
         "with_shops": np.full(n, with_shops),
-        "kind": np.array(kinds, dtype="<U11"),
+        "first_sight": np.array([first for first, _ in both], dtype="<U15"),
+        "kind": np.array([kind for _, kind in both], dtype="<U15"),
     }
 
 
 def table_with(*rows):
-    """A table from rows (kind, i, j, together, expected, with_shops)."""
-    names = ("kind", "i", "j", "together", "expected", "with_shops")
-    return {name: np.array(column) for name, column in zip(names, zip(*rows), strict=True)}
+    """A table from rows (kind, i, j, together, expected, with_shops), as in table_of."""
+    both = table_of([row[0] for row in rows])
+    names = ("i", "j", "together", "expected", "with_shops")
+    columns = zip(*(row[1:] for row in rows), strict=True)
+    return both | {name: np.array(column) for name, column in zip(names, columns, strict=True)}
 
 
 class TwoShops:
@@ -55,30 +72,95 @@ def text(kinds, shops=TwoShops, **numbers):
     return "\n".join(pair_lines(DATA, shops, table_of(kinds, **numbers), 1000, 3))
 
 
+def blocks(out):
+    """The two texts about first sight: (friends, strangers)."""
+    parts = [part for part in out.split("\n\n") if part.startswith("At first sight")]
+    return tuple(part.splitlines() for part in parts)
+
+
+BETWEEN = [("friends", "partly shops"), ("strangers", "partly shops")]
+
+
 def test_numbers_and_one_of_each():
-    out = text(["rivals", "friends", "neighbours", "cannot meet"], with_shops=2800.0)
+    kinds = ["rivals", "friends", "same shop", "different shops", *BETWEEN]
+    out = text(kinds, with_shops=2800.0)
     assert "p0 | p1: 28 together, 2,800 expected" in out
     assert "Rivals: 1 pair is together less than a fifth as often as expected, inside a sh" in out
     assert "Friends: 1 pair is together" in out and "the shops taken into account." in out
-    assert "of 2 friendships seen without the shops, 1 disappears" in out
-    assert "3,090 expected without shops, 2,800 with them" in out
-    assert "Different shops: without the shops, 2 pairs seemed to avoid each other." in out
-    assert "  1 still does: the rivals above.\n  1 can hardly meet: expected less than 3" in out
-    assert "in between" not in out
+    pair = "  p0 | p1: 28 together, 3,090 expected at first sight, 2,800 with the shops"
+    friends, strangers = blocks(out)
+    assert friends == [
+        "At first sight, without the shops, 3 pairs looked like friends.",
+        "  1 pair still does: it is among the friends above.",
+        "  1 pair is together mostly because the same shop sells them.",
+        "  1 pair is in between: the shops explain less than half of it.",
+        "That pair:",
+        pair,
+    ]
+    assert strangers == [
+        "At first sight, 3 pairs seemed to avoid each other.",
+        "  1 pair still does: it is among the rivals above.",
+        "  1 pair is apart mostly because different shops sell them.",
+        "  1 pair is in between: the shops explain less than half of it.",
+        "That pair:",
+        pair,
+    ]
     assert "Pairs of the 2 most sold products." in out
+    assert "neighbour" not in out.lower()
 
 
-def test_many_and_none():
-    out = text(["rivals"] * 2 + ["friends"] * 2 + ["neighbours"] * 2 + ["strangers"] * 3)
-    assert "Rivals: 2 pairs are together" in out
-    assert "of 4 friendships seen without the shops, 2 disappear " in out
-    assert "without the shops, 5 pairs seemed to avoid each other.\n  2 still do: the ri" in out
-    assert "  3 in between: the shops explain a part of it." in out and "hardly" not in out
+def test_many_pairs():
+    kinds = ["rivals", "friends", "same shop", "different shops", *BETWEEN]
+    friends, strangers = blocks(text(kinds * 1200))
+    assert friends[:5] == [
+        "At first sight, without the shops, 3,600 pairs looked like friends.",
+        "  1,200 pairs still do: they are among the friends above.",
+        "  1,200 pairs are together mostly because the same shop sells them.",
+        "  1,200 pairs are in between: the shops explain less than half of it.",
+        "The largest of the 1,200:",
+    ]
+    assert strangers[:5] == [
+        "At first sight, 3,600 pairs seemed to avoid each other.",
+        "  1,200 pairs still do: they are among the rivals above.",
+        "  1,200 pairs are apart mostly because different shops sell them.",
+        "  1,200 pairs are in between: the shops explain less than half of it.",
+        "The largest of the 1,200:",
+    ]
+    assert len(friends) == len(strangers) == 5 + 3  # --show is 3
+
+
+def test_lines_without_pairs_are_left_out():
     out = text(["neither"])
     assert "Rivals: none found." in out and "Friends: none found." in out
-    assert "there is no friendship that the shops could explain" in out
-    assert "no pair seemed to avoid each other" in out
-    assert "none disappear" in text(["friends"])
+    assert blocks(out) == (
+        ["At first sight, without the shops, no pair looked like friends."],
+        ["At first sight, no pair seemed to avoid each other."],
+    )
+    friends, strangers = blocks(text(["friends", "rivals"]))
+    assert friends[1:] == ["  1 pair still does: it is among the friends above."]
+    assert strangers[1:] == ["  1 pair still does: it is among the rivals above."]
+
+
+def test_new_friends_and_rivals_are_listed_but_not_seen_at_first_sight():
+    out = text([("neither", "friends"), ("neither", "rivals")])
+    assert "Friends: 1 pair is" in out and "Rivals: 1 pair is" in out
+    assert "no pair looked like friends" in out and "no pair seemed to avoid" in out
+
+
+def test_pairs_that_turn_the_other_way_round():
+    one = [("friends", "rivals"), ("strangers", "friends")]
+    friends, strangers = blocks(text(one))
+    assert friends[1:] == ["  1 pair is the other way round: it is among the rivals above."]
+    assert strangers[1:] == ["  1 pair is the other way round: it is among the friends above."]
+    friends, _ = blocks(text(one * 2))
+    assert friends[1:] == ["  2 pairs are the other way round: they are among the rivals above."]
+
+
+def test_show_0_has_no_list_and_no_heading():
+    kinds = ["rivals", "friends", "same shop", "different shops"] * 2
+    out = "\n".join(pair_lines(DATA, TwoShops, table_of(kinds), 1000, 0))
+    assert " | " not in out and "largest" not in out and "That pair" not in out
+    assert "2 pairs are together mostly" in out and "2 pairs are apart mostly" in out
 
 
 def test_every_list_starts_with_the_clearest_pairs():
@@ -88,24 +170,36 @@ def test_every_list_starts_with_the_clearest_pairs():
         ("rivals", 2, 3, 1, 50, 90),
         ("friends", 0, 2, 100, 5, 10),  # the largest surplus, although less is expected
         ("friends", 1, 3, 130, 5, 60),
-        ("neighbours", 0, 3, 80, 30, 50),
-        ("neighbours", 1, 2, 90, 20, 60),
+        # The largest difference from the number expected at first sight comes first.
+        ("same shop", 0, 3, 80, 30, 50),  # 50
+        ("same shop", 1, 2, 90, 20, 60),  # 70
+        ("same shop", 0, 1, 200, 160, 190),  # 40, although the most often together
+        ("different shops", 2, 3, 1, 99, 2),  # 98
+        ("different shops", 0, 2, 60, 150, 70),  # 90, although the most were expected
+        ("different shops", 1, 3, 1, 120, 2),  # 119
+        (("friends", "partly shops"), 0, 2, 900, 5, 6),  # in no list
     )
     lines = pair_lines(data, TwoShops, table, 4, 5)
     pairs = [line.split(":")[0].strip() for line in lines if " | " in line]
-    assert pairs == ["p2 | p3", "p0 | p1", "p0 | p2", "p1 | p3", "p1 | p2", "p0 | p3"]
+    assert pairs == [
+        *("p2 | p3", "p0 | p1", "p0 | p2", "p1 | p3"),
+        *("p1 | p2", "p0 | p3", "p0 | p1"),
+        *("p1 | p3", "p2 | p3", "p0 | p2"),
+    ]
     lines = pair_lines(data, TwoShops, table, 4, 1)
     assert [line for line in lines if " | " in line] == [
         "  p2 | p3: 1 together, 90 expected",
         "  p0 | p2: 100 together, 10 expected",
-        "  p1 | p2: 90 together, 20 expected without shops, 60 with them",
+        "  p1 | p2: 90 together, 20 expected at first sight, 60 with the shops",
+        "  p1 | p3: 1 together, 120 expected at first sight, 2.0 with the shops",
     ]
+    assert "The largest of the 3:" in lines
 
 
 def test_one_shop_has_no_words_about_shops():
     out = text(["rivals", "friends"], shops=OneShop, expected=4.25, with_shops=99.0)
     assert "4.2 expected" in out
-    assert "neighbours" not in out and "shop" not in out.lower()
+    assert "first sight" not in out and "shop" not in out.lower()
 
 
 def test_warning_when_nothing_can_be_judged():
@@ -146,16 +240,22 @@ def test_csv_has_the_judged_pairs_only(tmp_path):
         rows = list(csv.DictReader(file))
     assert written == len(rows) == int(np.sum(table["kind"] != "neither")) > 0
     assert {"p0", "p1", "friends"} <= {value for row in rows for value in row.values()}
+    assert [row["first_sight"] for row in rows] == list(
+        table["first_sight"][table["kind"] != "neither"]
+    )
     assert b"\r" not in path.read_bytes()
 
 
 def test_the_numbers_in_the_csv(tmp_path):
     path = tmp_path / "pairs.csv"
-    save_csv(path, DATA, table_with(("neither", 0, 1, 1, 2, 3), ("rivals", 1, 0, 4, 55.5, 6.25)))
+    new = (("neither", "friends"), 0, 1, 9, 2, 3)
+    table = table_with(("neither", 0, 1, 1, 2, 3), ("rivals", 1, 0, 4, 55.5, 6.25), new)
+    assert save_csv(path, DATA, table) == 2
     lines = path.read_text(encoding="utf-8").splitlines()
     assert lines == [
-        "product_a,product_b,together,expected,with_shops,kind",
-        "p1,p0,4,55.5,6.25,rivals",
+        "product_a,product_b,together,expected,with_shops,first_sight,kind",
+        "p1,p0,4,55.5,6.25,strangers,rivals",
+        "p0,p1,9,2,3,neither,friends",
     ]
 
 

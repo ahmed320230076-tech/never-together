@@ -227,7 +227,7 @@
 
   /* ---------- friends and rivals ---------- */
 
-  /* 1: friends, -1: strangers, 0: neither. `limit` is divided among all pairs, so that luck rarely passes. */
+  /* 1: friends, -1: rivals, 0: neither. `limit` is divided among all pairs, so that luck rarely passes. */
   function kind(k, E, limit) {
     if (k > 2 * E) return logLuck(k, E) < limit ? 1 : 0;
     if (k < E / 5) return logLuck(k, E) < limit ? -1 : 0;
@@ -262,8 +262,12 @@
 
   /* ---------- finding the shops ---------- */
 
-  /* The limits for this small market: 60 products and at most 8,000 baskets. */
-  const RULE = { own: 0.99, sold: 30, seen: 10, each: 3, share: 0.15, smallest: 200, take: 6 };
+  /* The limits for this small market: 60 products and at most 8,000 baskets. The page tells them under "Read more". */
+  const RULE = {
+    own: 0.99, sold: 30, seen: 10, each: 3, share: 0.15, smallest: 200, // which cut is kept
+    take: 6, expected: 5, apart: 0.02, // which pairs start a cut
+    rounds: 30, randomRounds: 40, lastRounds: 10, // of the mixture
+  };
 
   /* Pairs that should meet often and (almost) never do, the most expected first, every product once. */
   function startPairs(data, take = RULE.take) {
@@ -276,7 +280,7 @@
     for (let i = 0; i < P; i++) {
       for (let j = i + 1; j < P; j++) {
         const E = counts[i * P + i] * counts[j * P + j] * scale;
-        if (E >= 5 && counts[i * P + j] <= 0.02 * E) never.push({ i, j, E });
+        if (E >= RULE.expected && counts[i * P + j] <= RULE.apart * E) never.push({ i, j, E });
       }
     }
     never.sort((a, b) => b.E - a.E);
@@ -366,13 +370,13 @@
         const list = basket(data, b);
         if (list.includes(i) !== list.includes(j)) shares[b * 2 + (list.includes(i) ? 0 : 1)] = 1;
       }
-      return { shares, rounds: 30 };
+      return { shares, rounds: RULE.rounds };
     };
     const atRandom = (seed) => {
       const next = random(seed);
       const shares = new Float64Array(data.n * 2);
       for (let b = 0; b < data.n; b++) shares[b * 2 + 1] = 1 - (shares[b * 2] = next());
-      return { shares, rounds: 40 };
+      return { shares, rounds: RULE.randomRounds };
     };
     return [...startPairs(data).map(fromPair), atRandom(1), atRandom(2)];
   }
@@ -380,10 +384,9 @@
   function tryStart(data, { shares, rounds }) {
     for (let round = 0; round < rounds; round++) shares = mixtureStep(data, shares, 2);
     const side = sides(shares, 2);
-    const { judged, own } = ownProducts(data, side);
-    const found = own[0].length + own[1].length;
-    const usable = Math.min(own[0].length, own[1].length) >= RULE.each;
-    return { side, judged, found, usable };
+    const { judged, own: lists } = ownProducts(data, side);
+    const own = lists.map((list) => list.length).sort((a, b) => b - a); // how many for each side, the larger number first
+    return { side, judged, own, found: own[0] + own[1], usable: own[1] >= RULE.each };
   }
 
   /* The best of all starts: the most own products, but own products on both sides come first. */
@@ -410,7 +413,7 @@
       if (accepted) for (const s of [0, 1]) waiting.push(index.filter((_, b) => best.side[b] === s));
       else leaves.push(index);
       const shops = leaves.length + waiting.length;
-      finder.cuts.push({ baskets: index.length, judged: best.judged, own: best.found, accepted, shops });
+      finder.cuts.push({ baskets: index.length, judged: best.judged, own: best.own, accepted, shops });
       now = null;
     }
 
@@ -429,12 +432,12 @@
     return finder;
   }
 
-  /* After the last cut: all shops compete for every basket for 10 rounds. Shop 0 (A) is the largest. */
+  /* After the last cut: all shops compete for every basket for a few rounds. Shop 0 (A) is the largest. */
   function settle(data, leaves) {
     const k = leaves.length;
     let shares = new Float64Array(data.n * k);
     leaves.forEach((index, g) => index.forEach((b) => (shares[b * k + g] = 1)));
-    for (let round = 0; round < 10 && k > 1; round++) shares = mixtureStep(data, shares, k);
+    for (let round = 0; round < RULE.lastRounds && k > 1; round++) shares = mixtureStep(data, shares, k);
     const size = Array.from({ length: k }, (_, g) => shares.reduce((sum, v, at) => (at % k === g ? sum + v : sum), 0));
     const order = [...size.keys()].sort((a, b) => size[b] - size[a]);
     const sorted = shares.map((_, at) => shares[at - (at % k) + order[at % k]]);
@@ -482,7 +485,7 @@
 
   root.Never = {
     random, fromLists, basket, part, sales, together, makeMarket, fit, expected, expectedWithShops, logLuck, kind, judge, shade,
-    startPairs, mixtureStep, sides, ownProducts, createFinder, findShops, orderProducts, rightShare,
+    startPairs, mixtureStep, sides, ownProducts, better, createFinder, findShops, orderProducts, rightShare,
     NAMES, SHARES, SIZES, TASTES, RULE,
   };
   if (typeof module !== "undefined") module.exports = root.Never;

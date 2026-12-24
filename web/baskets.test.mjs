@@ -1,11 +1,13 @@
-// The calculations of the page against fixtures.json (numpy and scipy) and against a made-up truth.
-// Run with: node --test web/baskets.test.mjs
+// The calculations of the page against fixtures.json (numpy and scipy), against a made-up truth and on hand-made baskets,
+// and its words. Run with: node --test web/baskets.test.mjs
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { describe, test } from "node:test";
 
-const N = createRequire(import.meta.url)("./baskets.js");
+const require = createRequire(import.meta.url);
+const N = require("./baskets.js");
+const W = require("./words.js");
 const fixtures = JSON.parse(readFileSync(new URL("./fixtures.json", import.meta.url), "utf8"));
 const P = fixtures.products;
 
@@ -111,14 +113,186 @@ describe("counting and chance", () => {
     assert.equal(N.shade(1, 4), -2 / 3, "enough expected");
   });
 
-  test("friends, strangers and neither", () => {
+  test("friends, rivals and neither", () => {
     const limit = Math.log(1e-4);
     assert.equal(N.kind(41, 20, limit), 1);
     assert.equal(N.kind(40, 20, limit), 0, "friends need more than twice the number");
     assert.equal(N.kind(3, 1, limit), 0, "three times as often, but too few to tell");
     assert.equal(N.kind(3, 20, limit), -1);
-    assert.equal(N.kind(4, 20, limit), 0, "strangers need less than a fifth");
+    assert.equal(N.kind(4, 20, limit), 0, "rivals need less than a fifth");
     assert.equal(N.kind(0, 5, limit), 0, "too few expected to tell");
+  });
+
+  test("the limit of luck is divided by all 1,770 pairs", () => {
+    const judged = (k, E) => {
+      const [counts, plain] = [new Float64Array(3600), new Float64Array(3600)];
+      [counts[1], plain[1]] = [k, E]; // the pair of the products 0 and 1
+      return N.judge(counts, plain)[0].before;
+    };
+    // By luck: 15 or more of 5 expected once in 4,000, 20 or more once in 3 million, none of 8 once in 3,000.
+    assert.deepEqual([judged(15, 5), judged(20, 5), judged(0, 8), judged(0, 15)], [0, 1, 0, -1]);
+  });
+});
+
+/* Hand-made baskets of two shops. Each holds 2 of its shop's own products (the first numbers are A's, the next B's) and
+   3 of the products that both shops sell. */
+function twoShops({ each = 400, ownA = 3, ownB = 3, shared = 10 } = {}) {
+  const next = N.random(1);
+  const some = (first, many, how) => {
+    const rest = Array.from({ length: many }, (_, at) => first + at);
+    return Array.from({ length: how }, () => rest.splice(Math.floor(next() * rest.length), 1)[0]);
+  };
+  const lists = Array.from({ length: 2 * each }, (_, b) => {
+    const own = b < each ? some(0, ownA, 2) : some(ownA, ownB, 2);
+    return [...own, ...some(ownA + ownB, shared, 3)];
+  });
+  return { lists, products: ownA + ownB + shared };
+}
+
+const cutsOf = ({ lists, products }) => N.findShops(N.fromLists(lists, products));
+
+describe("the rule for a cut, on hand-made baskets", () => {
+  test("judged are products sold 30 times and expected 10 times on the smaller side", () => {
+    /* 100 baskets on each side. A product is given by [in how many of side 0, in how many of side 1]. */
+    const judged = (...products) => {
+      const lists = Array.from({ length: 200 }, (_, b) =>
+        products.flatMap(([first, second], i) => ((b < 100 ? b < first : b - 100 < second) ? [i] : [])));
+      const side = Uint8Array.from({ length: 200 }, (_, b) => (b < 100 ? 0 : 1));
+      return N.ownProducts(N.fromLists(lists, products.length), side);
+    };
+    assert.deepEqual(judged([30, 0], [29, 0], [0, 40]), { judged: 2, own: [[0], [2]] });
+    // Side 1 has a fifth of all sold items: 50 sales are expected 10 times there, 45 only 9 times.
+    assert.deepEqual(judged([100, 0], [100, 0], [55, 0], [50, 0], [45, 0], [0, 88]), { judged: 5, own: [[0, 1, 2, 3], [5]] });
+  });
+
+  test("a product belongs to a side from 99% of its sales", () => {
+    const lists = Array.from({ length: 200 }, (_, b) => [
+      ...(b < 99 || b === 100 ? [0] : []), ...(b < 98 || b === 100 || b === 101 ? [1] : []), ...(b >= 100 ? [2] : []),
+    ]);
+    const side = Uint8Array.from({ length: 200 }, (_, b) => (b < 100 ? 0 : 1));
+    assert.deepEqual(N.ownProducts(N.fromLists(lists, 3), side), { judged: 3, own: [[0], [2]] });
+  });
+
+  test("a cut needs 3 own products on each side, and tells both numbers, the larger first", () => {
+    const three = cutsOf(twoShops({ ownA: 3, ownB: 10 }));
+    assert.equal(three.k, 2);
+    assert.deepEqual(three.cuts[0].own, [10, 3]);
+    const two = cutsOf(twoShops({ ownA: 10, ownB: 2 }));
+    assert.equal(two.k, 1);
+    assert.deepEqual(two.cuts[0].own, [10, 2]);
+  });
+
+  test("a cut needs own products that are 15% of the judged ones", () => {
+    assert.equal(cutsOf(twoShops({ shared: 24 })).k, 2, "6 of 30");
+    const few = cutsOf(twoShops({ shared: 54 }));
+    assert.deepEqual([few.cuts[0].own, few.cuts[0].judged, few.k], [[3, 3], 60, 1], "6 of 60");
+  });
+
+  test("a part of 200 baskets is cut, a part of 199 is not", () => {
+    const given = twoShops({ each: 100 });
+    assert.equal(cutsOf(given).k, 2);
+    const smaller = cutsOf({ ...given, lists: given.lists.slice(1) });
+    assert.deepEqual([smaller.k, smaller.cuts.length], [1, 0]);
+  });
+
+  test("a start with own products on both sides goes first, then the one with more of them", () => {
+    const [both, one] = [{ usable: true, found: 6 }, { usable: false, found: 21 }];
+    assert.equal(N.better(both, one), true);
+    assert.equal(N.better(one, both), false);
+    assert.equal(N.better({ usable: true, found: 7 }, both), true);
+    assert.equal(N.better(both, null), true);
+  });
+
+  test("at the end the shops compete for every basket", () => {
+    const given = twoShops();
+    given.lists.push([6, 7]); // two products that both shops sell
+    const found = cutsOf(given);
+    const share = found.shares[found.shares.length - 2];
+    assert.ok(share > 0.1 && share < 0.9, `${share}: the basket belongs to both`);
+  });
+
+  test("a product belongs to a shop only from 99% of its sales", () => {
+    const given = twoShops();
+    const x = given.products; // one product more, sold 80 times in shop A and 20 times in shop B
+    given.lists.forEach((list, b) => (b < 80 || (b >= 400 && b < 420)) && list.push(x));
+    const found = cutsOf({ lists: given.lists, products: x + 1 });
+    assert.equal(found.k, 2);
+    assert.notEqual(found.home[0], -1);
+    assert.equal(found.home[x], -1);
+  });
+});
+
+describe("the words", () => {
+  /* Pairs of one kind: `stay` look so with and without the shops, `go` only without them, `come` only with them. */
+  const pairs = (kind, stay, go, come) => [[stay, kind, kind], [go, kind, 0], [come, 0, kind]]
+    .flatMap(([many, before, after]) => Array.from({ length: many }, () => ({ before, after })));
+  const planted = (many) => new Array(many).fill([0, 1]);
+
+  test("how many pairs looked like friends, how many still do and how many are new", () => {
+    const say = (kind, stay, go, come, shops = 3, many = 5) => W.sentence(pairs(kind, stay, go, come), kind, shops, planted(many));
+    assert.equal(say(1, 5, 258, 0), "263 pairs looked like friends. With the shops known, 5 still do. 5 pairs of friends were planted.");
+    assert.equal(say(1, 4, 3, 1, 3, 3),
+      "7 pairs looked like friends. With the shops known, 4 still do, and 1 new pair shows up. 3 pairs of friends were planted.");
+    assert.equal(say(-1, 1, 0, 2, 2, 1),
+      "1 pair looked like rivals. With the shops known, 1 still does, and 2 new pairs show up. 1 pair of rivals was planted.");
+    assert.equal(say(-1, 0, 4, 0),
+      "4 pairs looked like rivals. With the shops known, none still does. 5 pairs of rivals were planted.");
+    assert.equal(say(1, 9, 0, 0, 1), "9 pairs looked like friends. With one shop nothing changes. 5 pairs of friends were planted.");
+  });
+
+  test("the score counts only planted pairs", () => {
+    const given = [[0, 1, -1], [2, 3, 0], [4, 5, -1], [6, 7, 1], [8, 9, 1]].map(([i, j, after]) => ({ i, j, after }));
+    assert.equal(W.scoreLine(given, { rivals: [[0, 1], [2, 3]], friends: [[6, 7]] }, 0.668),
+      "With its shops the program finds 1 of the 2 planted pairs of rivals and 1 of the 1 planted pairs of friends. " +
+      "It put 66% of the baskets in the right shop.");
+  });
+
+  test("the line of a cut names both sides", () => {
+    assert.equal(W.cutLine({ own: [19, 13], judged: 60, accepted: true, shops: 2 }, 1),
+      "Cut 1: 19 products are sold on one side only, and 13 on the other side only, of 60 judged. Two shops.");
+    assert.equal(W.cutLine({ own: [10, 1], judged: 58, accepted: false, shops: 3 }, 3),
+      "Cut 3: 10 products are sold on one side only, and 1 on the other side only, of 58 judged. Too few, so this part stays whole.");
+    assert.match(W.cutLine({ own: [1, 0], judged: 9, accepted: false }, 2), /^Cut 2: 1 product is sold on one side only, and 0 /);
+    assert.match(W.cutLine({ own: [3, 3], judged: 9, accepted: true, shops: 4 }, 3), /Four shops\.$/);
+  });
+
+  test("the shops found, and their names", () => {
+    assert.deepEqual([2, 3, 4].map((k) => W.foundLine(k).split(".")[0]),
+      ["Two shops found", "Three shops found", "Four shops found"]);
+    assert.match(W.foundLine(1), /: one shop\.$/);
+    assert.deepEqual([W.shopNames(0, 3), W.shopNames(2, 3)], [["Shop A", "A"], ["Shop C", "C"]]);
+    assert.deepEqual(W.shopNames(-1, 3), ["in several shops", "several"]);
+    assert.deepEqual(W.shopNames(0, 1), ["one shop"]);
+  });
+
+  test("numbers: one pair, many pairs, and small expected numbers keep a digit", () => {
+    assert.deepEqual([0, 1, 1770].map((n) => W.plural(n, "pair")), ["0 pairs", "1 pair", "1,770 pairs"]);
+    assert.deepEqual([0.04, 0.4, 9.9, 9.96, 1234.5].map(W.amount), ["0.0", "0.4", "9.9", "10", "1,235"]);
+  });
+
+  test("Read more tells the numbers of the rule", () => {
+    const html = readFileSync(new URL("./index.html", import.meta.url), "utf8");
+    const more = html.match(/<details>(.*?)<\/details>/s)[1].replace(/<[^>]*>/g, "").replace(/\s+/g, " ");
+    const R = N.RULE;
+    const percent = (part) => `${Math.round(100 * part)}%`;
+    const told = {
+      own: `at least ${percent(R.own)} of its sales`,
+      sold: `sold at least ${R.sold} times`,
+      seen: `at least ${R.seen} times on the smaller side, going by that side's share of all sold items`,
+      each: `at least ${R.each} such products`,
+      share: `at least ${percent(R.share)} of the judged ones`,
+      smallest: `fewer than ${R.smallest} baskets are not cut`,
+      take: `up to ${R.take} pairs`,
+      expected: `expected at least ${R.expected} times`,
+      apart: `met at most ${percent(R.apart)} as often as by chance`,
+      rounds: `then ${R.rounds} rounds of the usual mixture of two groups (EM)`,
+      randomRounds: `A random split gets ${R.randomRounds} rounds`,
+      lastRounds: `compete for every basket for ${R.lastRounds} rounds`,
+    };
+    assert.deepEqual(Object.keys(told), Object.keys(R), "a number of the rule without its words");
+    for (const words of Object.values(told)) assert.ok(more.includes(words), `"${words}" is not in the text`);
+    const pairsOfAll = (N.NAMES.length * (N.NAMES.length - 1)) / 2;
+    assert.ok(more.includes(`0.01 divided by the ${W.count(pairsOfAll)} pairs`));
   });
 });
 
@@ -200,6 +374,7 @@ describe("finding the shops", () => {
     assert.equal(finder.cuts.filter((cut) => cut.accepted).length, 2);
     assert.equal(finder.cuts[0].baskets, 4000);
     assert.equal(finder.cuts.at(-1).shops, 3);
+    for (const { own, judged } of finder.cuts) assert.ok(own[0] >= own[1] && own[0] + own[1] <= judged, `${own} of ${judged}`);
     finder.step(); // one step too many does nothing
     assert.equal(finder.result.k, 3);
   });

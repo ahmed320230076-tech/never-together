@@ -38,5 +38,10 @@ def halves(B, direction):
     return B[first], B[~first]
 
 
+def median(values):
+    """None where there is nothing."""
+    return float(np.median(values)) if len(values) else None
+
+
 def market_seeds(count, quick):
     return range(FIRST_SEED, FIRST_SEED + (2 if quick else count))

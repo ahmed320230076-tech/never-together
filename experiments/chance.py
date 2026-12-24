@@ -3,6 +3,9 @@
 A shuffled data set keeps the size of every basket and the sales of every product: two random
 baskets exchange products that they do not share, again and again. So the number of baskets with
 a pair is what chance gives, and the expected number should be its mean.
+
+`plain` is the expected number without its correction: as if the products of one basket did not
+compete for its places.
 """
 
 from functools import lru_cache
@@ -18,7 +21,7 @@ from nevertogether.pairs import classify, together
 NAME = "chance"
 FILES = {
     "chance.csv": "data seed way pairs above friends strangers".split(),
-    "chance_sizes.csv": "data seed least pairs together fair usual".split(),
+    "chance_sizes.csv": "data seed least pairs together fair plain usual".split(),
     "chance_pairs.csv": "data seed pair together fair".split(),
 }
 SHUFFLES, QUICK_SHUFFLES = 20, 2
@@ -76,7 +79,10 @@ def tables(data, seed, B):
     top = popular(B, TOP)
     i, j = np.triu_indices(len(top), 1)
     count = together(B, top)[i, j].astype(np.int64)
-    fair = expected(fit(B), top)[i, j]
+    model = fit(B)
+    fair = expected(model, top)[i, j]
+    P = model.table(top)
+    plain = ((P * model.counts) @ P.T)[i, j]
     n = sales(B)[top]
     usual = n[i] * n[j] / B.shape[0]
     ways = []
@@ -87,8 +93,8 @@ def tables(data, seed, B):
     sizes = []
     for least, below in zip(LEASTS, (*LEASTS[1:], np.inf)):
         here = (fair >= least) & (fair < below)
-        sums = (int(count[here].sum()), float(fair[here].sum()), float(usual[here].sum()))
-        sizes.append((data, seed, least, int(here.sum()), *sums))
+        sums = (float(E[here].sum()) for E in (fair, plain, usual))
+        sizes.append((data, seed, least, int(here.sum()), int(count[here].sum()), *sums))
     pairs = [
         (data, seed, number, int(count[n]), float(fair[n]))
         for number, n in enumerate(chosen_pairs(fair))

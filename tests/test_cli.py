@@ -41,7 +41,9 @@ def test_a_run_with_names_and_output(capsys, files, tmp_path):
     assert code == 0 and not err
     assert "2,989 baskets" in out or "3,000 baskets" in out
     assert "2 shops" in out and "Rivals:" in out and "Written:" in out
-    assert out_file.read_text(encoding="utf-8").startswith("product_a,product_b,together,")
+    assert "At first sight, without the shops, " in out and "neighbour" not in out.lower()
+    header = out_file.read_text(encoding="utf-8").splitlines()[0]
+    assert header == "product_a,product_b,together,expected,with_shops,first_sight,kind"
 
 
 @pytest.mark.parametrize(
@@ -104,6 +106,7 @@ def test_show_is_the_length_of_the_lists(capsys, files):
     for show in (0, 1, 2):
         _, out, _ = run(capsys, *columns(files), "--show", show)
         assert max(lists_of(out)) == show
+        assert ("largest of the" in out or "That pair:" in out) == (show > 0)
 
 
 def test_demo(capsys, monkeypatch):

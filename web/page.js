@@ -1,8 +1,10 @@
-/* Drawing and controls. All calculations are in baskets.js. */
+/* Drawing and controls. All calculations are in baskets.js, the words are in words.js. */
 (function () {
   "use strict";
 
   const N = globalThis.Never;
+  const W = globalThis.Words;
+  const { count, plural, amount } = W;
   /* The first seed (from 1 on) where three shops are found, at least 97% of the baskets are in the right one, and with the
      shops known exactly the planted friends and rivals are left. */
   const START = { seed: 1, shops: 3, baskets: 4000, tastes: "normal" };
@@ -10,7 +12,8 @@
   const FADE = 900; // milliseconds from one chance to the other
   const STRIP = 20; // pixels for the names of the shops above and left of the square
   const SHADES = 32; // shades on each side of the middle
-  const WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"];
+  const DRAG = 150; // milliseconds the slider must rest before new baskets are made
+  const LAST = 1e6; // the largest seed of an address
 
   const $ = (id) => document.getElementById(id);
   const canvas = $("square");
@@ -36,9 +39,6 @@
 
   /* ---------- small helpers ---------- */
 
-  const count = (number) => number.toLocaleString("en-US");
-  const plural = (number, word) => `${count(number)} ${word}${number === 1 ? "" : "s"}`;
-  const amount = (E) => (E < 9.95 ? E.toFixed(1) : count(Math.round(E)));
   const enable = (id, on) => $(id).setAttribute("aria-disabled", String(!on));
   const enabled = (id) => $(id).getAttribute("aria-disabled") === "false";
 
@@ -83,11 +83,7 @@
   function blocks() {
     const out = [];
     order.forEach((product, at) => {
-      const g = found.home[product];
-      const letter = String.fromCharCode(65 + g);
-      let names = [`Shop ${letter}`, letter];
-      if (g < 0) names = ["in several shops", "several"];
-      else if (found.k === 1) names = ["one shop"];
+      const names = W.shopNames(found.home[product], found.k);
       if (out.at(-1)?.[0][0] === names[0]) out.at(-1)[2] = at + 1;
       else out.push([names, at, at + 1]);
     });
@@ -208,48 +204,7 @@
       "Arrow keys read one pair.");
   }
 
-  function cutLine(cut, number) {
-    const own = `${cut.own} of ${cut.judged} products ${cut.own === 1 ? "is" : "are"} sold on one side only`;
-    const then = cut.accepted ? `${WORDS[cut.shops]} shops.` : "This part stays whole.";
-    return `Cut ${number}: ${own}. ${then}`;
-  }
-
-  function foundLine() {
-    if (found.k === 1) return "No cut that was tried leaves both sides with enough products of their own: one shop.";
-    return `${WORDS[found.k]} shops found. Blue blocks: products of two different shops almost never lie in one basket.`;
-  }
-
-  /* How many pairs looked like friends (or rivals), and how many still do with the shops known. */
-  function verdict(pairs, kind) {
-    const before = pairs.filter((pair) => pair.before === kind);
-    const after = pairs.filter((pair) => pair.after === kind);
-    const left = after.filter((pair) => pair.before === kind).length;
-    return { before: before.length, left, more: after.length - left };
-  }
-
-  function sentence(pairs, kind) {
-    const { before, left, more } = verdict(pairs, kind);
-    const friends = kind === 1;
-    const planted = (friends ? market.truth.friends : market.truth.rivals).length;
-    const looked = `${plural(before, "pair")} looked like ${friends ? "friends" : "rivals"}.`;
-    const extra = more ? ` ${plural(more, "more pair")} ${more === 1 ? "shows" : "show"} up.` : "";
-    const rest = found.k === 1 ? "With one shop nothing changes."
-      : `With the shops known ${count(left)} ${left === 1 ? "is" : "are"} left.${extra}`;
-    return `${looked} ${rest} ${planted} pairs of ${friends ? "friends" : "rivals"} were planted.`;
-  }
-
   const judged = () => N.judge(counts, plain, inShops);
-
-  /* How many of the planted pairs are found, and how many baskets are in the right shop. */
-  function scoreLine() {
-    const pairs = judged();
-    const has = (list, pair) => list.some(([i, j]) => i === pair.i && j === pair.j);
-    const [rivals, friends] = [[market.truth.rivals, -1], [market.truth.friends, 1]].map(([list, kind]) =>
-      [pairs.filter((pair) => pair.after === kind && has(list, pair)).length, list.length]);
-    const right = N.rightShare(found.shop, found.k, market.truth.shop, market.truth.shops);
-    return `With its shops the program finds ${rivals[0]} of the ${rivals[1]} planted pairs of rivals and ${friends[0]} of ` +
-      `the ${friends[1]} planted pairs of friends. It put ${Math.floor(100 * right)}% of the baskets in the right shop.`;
-  }
 
   /* ---------- the story ---------- */
 
@@ -287,13 +242,14 @@
     animate();
   }
 
-  /* Something changed: start over once, with the newest values. A hidden tab waits until it is seen again. */
-  function change() {
+  /* Something changed: start over once, with the newest values, after `wait` milliseconds without a further change.
+     A hidden tab waits until it is seen again. */
+  function change(wait = 0) {
     clear();
     showControls();
     saveAddress();
     clearTimeout(waiting);
-    waiting = setTimeout(() => !document.hidden && makeBaskets(), 0);
+    waiting = setTimeout(() => !document.hidden && makeBaskets(), wait);
   }
 
   /* Buttons act on the baskets of the newest settings. */
@@ -318,7 +274,7 @@
     finder.step();
     for (let at = before; at < finder.cuts.length; at++) {
       const line = document.createElement("li");
-      line.textContent = cutLine(finder.cuts[at], at + 1);
+      line.textContent = W.cutLine(finder.cuts[at], at + 1);
       $("cuts").append(line);
       $("message").textContent = line.textContent; // the list stands below the square
     }
@@ -329,7 +285,7 @@
     to = Float64Array.from(places, (_, product) => order.indexOf(product));
     cursor = null;
     moveStart = 0;
-    $("message").textContent = foundLine();
+    $("message").textContent = W.foundLine(found.k);
     enable("take", true);
     enable("truth", true);
     describe();
@@ -349,8 +305,8 @@
     fadeStart = 0;
     const pairs = judged();
     $("message").textContent = "";
-    $("friends").textContent = sentence(pairs, 1);
-    $("rivals").textContent = sentence(pairs, -1);
+    $("friends").textContent = W.sentence(pairs, 1, found.k, market.truth.friends);
+    $("rivals").textContent = W.sentence(pairs, -1, found.k, market.truth.rivals);
     describe();
     readOut();
     animate();
@@ -362,7 +318,8 @@
     chanceInShops();
     shown = true;
     $("marks").hidden = false;
-    $("score").textContent = scoreLine();
+    const right = N.rightShare(found.shop, found.k, market.truth.shop, market.truth.shops);
+    $("score").textContent = W.scoreLine(judged(), market.truth, right);
     draw();
   }
 
@@ -388,16 +345,16 @@
       return Number.isInteger(value) && fits(value) ? value : START[key];
     };
     return {
-      seed: whole("seed", (v) => v >= 1 && v <= 1e6),
+      seed: whole("seed", (v) => v >= 1 && v <= LAST),
       shops: whole("shops", (v) => Object.hasOwn(N.SHARES, v)),
       baskets: whole("baskets", (v) => N.SIZES.includes(v)),
       tastes: Object.hasOwn(N.TASTES, given.get("tastes")) ? given.get("tastes") : START.tastes,
     };
   }
 
-  function set(key, value) {
+  function set(key, value, wait) {
     settings = { ...settings, [key]: value };
-    change();
+    change(wait);
   }
 
   function point(row, column) {
@@ -432,8 +389,9 @@
   function listen() {
     $("shops").addEventListener("change", () => set("shops", Number($("shops").value)));
     $("tastes").addEventListener("change", () => set("tastes", $("tastes").value));
-    $("baskets").addEventListener("input", () => set("baskets", N.SIZES[$("baskets").value]));
-    $("new").addEventListener("click", () => set("seed", settings.seed + 1));
+    // A dragged slider sends a value for every step, and new baskets take a moment: wait until it rests.
+    $("baskets").addEventListener("input", () => set("baskets", N.SIZES[$("baskets").value], DRAG));
+    $("new").addEventListener("click", () => set("seed", (settings.seed % LAST) + 1)); // after the last seed comes 1
     $("find").addEventListener("click", find);
     $("take").addEventListener("click", take);
     $("truth").addEventListener("click", showTruth);
@@ -459,6 +417,7 @@
   }
 
   settings = readAddress();
+  if (location.hash) saveAddress(); // a broken address is replaced by the right one
   readColours();
   listen();
   clear();

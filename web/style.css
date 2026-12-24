@@ -45,7 +45,7 @@ p { margin: 0 0 8px; }
 section, footer { margin: 24px 0 0; }
 
 .controls { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 14px; }
-.controls label { display: flex; flex: 1 1 130px; flex-direction: column; font-size: 0.8125rem; color: var(--muted); }
+.field { display: flex; flex: 1 1 130px; flex-direction: column; font-size: 0.8125rem; color: var(--muted); }
 output { color: var(--ink); font-variant-numeric: tabular-nums; }
 
 select, button {
@@ -90,6 +90,7 @@ summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; 
 @media (max-width: 560px) {
   main { padding: 12px 12px 32px; }
   figure { padding: 8px; }
-  .controls label { flex-basis: 40%; }
+  .field { flex-basis: 40%; }
+  #story { min-height: 4.5em; } /* a cut takes three lines on a narrow screen */
   .buttons button { flex: 1 1 40%; padding: 4px 8px; line-height: 1.25; }
 }

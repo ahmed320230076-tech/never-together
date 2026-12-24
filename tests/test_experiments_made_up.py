@@ -1,0 +1,250 @@
+"""The experiments on made-up markets: sizes, seeds, the quick run and numbers found by hand."""
+
+import csv
+
+import numpy as np
+import pytest
+
+import null
+import opponents
+import planted
+import run
+from nevertogether.baskets import matrix
+from nevertogether.market import Truth, market, right_share
+from nevertogether.pairs import judge
+
+NAMES = "planted,opponents,null"
+MODULES = (planted, opponents, null)
+
+
+def read_rows(folder, name):
+    with open(folder / f"{name}.csv", encoding="utf-8", newline="") as file:
+        return list(csv.DictReader(file))
+
+
+@pytest.fixture(scope="module")
+def quick(tmp_path_factory):
+    out = tmp_path_factory.mktemp("quick")
+    assert run.main(["--quick", "--only", NAMES, "--processes", "1", "--out", str(out)]) == 0
+    return out
+
+
+def test_the_sizes_and_seeds_of_the_full_and_of_the_quick_run():
+    assert [len(m.jobs(False)) for m in MODULES] == [11 * 50, 9 * 20, 4 * 100]
+    assert [len(m.jobs(True)) for m in MODULES] == [2 * 2, 1 * 2, 2 * 2]
+    for module, many in zip(MODULES, (50, 20, 100)):
+        for is_quick in (True, False):
+            seeds = {seed for _, seed in module.jobs(is_quick)}
+            assert seeds == set(range(1000, 1000 + (2 if is_quick else many)))
+
+
+def test_every_setting_changes_one_thing_of_the_middle():
+    middle = planted.parameters("middle", False)
+    assert middle == {
+        "baskets": 20000,
+        "products": 600,
+        "shops": (0.5, 0.3, 0.2),
+        "own": 0.5,
+        "tastes": 4,
+        "strength": 1.0,
+        "rivals": 10,
+        "friends": 10,
+    }
+    wanted = {
+        "middle": None,
+        "1 shop": ("shops", (1.0,)),
+        "2 shops": ("shops", (0.6, 0.4)),
+        "5 shops": ("shops", (0.2, 0.2, 0.2, 0.2, 0.2)),
+        "small third shop": ("shops", (0.6, 0.3, 0.1)),
+        "10% own": ("own", 0.1),
+        "20% own": ("own", 0.2),
+        "30% own": ("own", 0.3),
+        "no tastes": ("strength", 0.0),
+        "strong tastes": ("strength", 2.0),
+        "5,000 baskets": ("baskets", 5000),
+    }
+    assert list(planted.SETTINGS) == list(wanted)
+    for setting, change in wanted.items():
+        values = planted.parameters(setting, False)
+        changed = [(key, value) for key, value in values.items() if value != middle[key]]
+        assert changed == ([change] if change else [])
+    assert opponents.SETTINGS == tuple(n for n in wanted if n not in ("1 shop", "5,000 baskets"))
+    assert list(null.SETTINGS) == [
+        "one shop, no tastes",
+        "one shop",
+        "one shop, strong tastes",
+        "three shops, no tastes",
+    ]
+    for setting in null.SETTINGS:
+        values = null.parameters(setting, False)
+        assert (values["rivals"], values["friends"], values["baskets"]) == (0, 0, 20000)
+        assert len(values["shops"]) == (3 if setting.startswith("three") else 1)
+        strength = 0.0 if "no tastes" in setting else 2.0 if "strong" in setting else 1.0
+        assert values["strength"] == strength
+
+
+def test_one_and_two_processes_give_the_same_files(quick, tmp_path):
+    argv = ["--quick", "--only", NAMES, "--processes", "2", "--out", str(tmp_path)]
+    assert run.main(argv) == 0
+    for module in MODULES:
+        for file, columns in module.FILES.items():
+            text = (quick / file).read_bytes()
+            assert text == (tmp_path / file).read_bytes()
+            assert text.decode().splitlines()[0] == ",".join(columns)
+
+
+def test_the_rows_of_the_quick_run(quick):
+    rows = read_rows(quick, "planted")
+    assert [r["finder"] for r in rows] == ["both", "pairs only", "random only"] * 4
+    for row in rows:
+        assert float(row["largest"]) <= float(row["right"]) + 1e-9 or int(row["shops"]) > 1
+        assert (row["rivals"] == "") == (row["finder"] != "both")
+        assert (row["other_friends_true"] == "") == (row["finder"] != "both")
+        if row["finder"] == "both":
+            assert row["planted_rivals"] == row["planted_friends"] == "10"
+            assert 0 <= int(row["rivals"]) <= 10 and 0 <= int(row["friends"]) <= 10
+    (one, *_) = [r for r in rows if r["setting"] == "1 shop"]
+    assert (one["true_shops"], one["shops"], one["right"]) == ("1", "1", "1.000000")
+    assert one["other_rivals"] == one["other_rivals_true"]
+
+    rows = read_rows(quick, "opponents")
+    assert len(rows) == 2 * 7 and {r["true_shops"] for r in rows} == {"3"}
+    assert [r["method"] for r in rows[:7]] == [r["method"] for r in rows[7:]]
+    assert rows[6]["method"] == "never-together"
+    assert all(0 < float(r["right"]) <= 1 and 0 < float(r["right_own"]) <= 1 for r in rows)
+
+    for row in read_rows(quick, "null"):
+        if row["setting"] == "three shops, no tastes":  # all that is found there is invented
+            assert row["friends_true"] == row["rivals_true"] == "0"
+            assert int(row["strangers_without"]) > 0
+        else:  # one shop: knowing it changes nothing
+            assert row["friends"] == row["friends_without"] == row["friends_true"]
+            assert row["rivals"] == row["rivals_true"]
+
+
+def test_right_shares_by_hand():
+    # Product 0 is sold in shop 0 only, product 1 in shop 1 only, product 2 in both.
+    sold = np.array([[True, False, True], [False, True, True]])
+    B = matrix([0, 1, 2, 3, 4, 5], [0, 0, 2, 1, 1, 1], (6, 3))
+    truth = Truth(np.array([0, 0, 1, 1, 1, 1]), None, sold, [], [])
+    found = np.array([1, 1, 1, 0, 0, 2])  # found shop 1 stands for 0, found shop 0 for 1
+    right, right_own = planted.right_shares(B, found, truth)
+    assert right == pytest.approx(4 / 6) == right_share(found, truth.shop)
+    assert right_own == pytest.approx(4 / 5)  # basket 2 holds only the shared product
+
+    nothing = Truth(truth.shop, None, np.ones((2, 3), bool), [], [])
+    assert planted.right_shares(B, found, nothing)[1] is None
+
+
+def test_planted_and_other_pairs_by_hand():
+    table = {
+        "i": np.array([0, 0, 1, 2]),
+        "j": np.array([1, 2, 3, 3]),
+        "kind": np.array(["rivals", "rivals", "friends", "rivals"]),
+    }
+    # (1, 0) is the pair (0, 1); (1, 3) is planted but not called a rival.
+    assert planted.called(table, [(1, 0), (3, 1)], "rivals") == (1, 2)
+    assert planted.called(table, [(3, 1)], "friends") == (1, 0)
+
+
+def test_the_true_shops_are_given_as_shares_of_0_and_1(monkeypatch):
+    seen, real = [], planted.judged
+
+    def spy(B, share):
+        seen.append((share, real(B, share)))
+        return seen[-1][1]
+
+    monkeypatch.setattr(planted, "judged", spy)
+    rows = planted.run("middle", 1000, True)["planted.csv"]
+    values = planted.parameters("middle", True)
+    data, truth = market(1000, **values)
+    share_true, table_true = seen[0]
+    np.testing.assert_array_equal(share_true, np.eye(3)[truth.shop])
+    share_found, table = seen[1]
+    assert len(seen) == 2 and not np.array_equal(share_found, share_true)
+    row = dict(zip(planted.FILES["planted.csv"], rows[0]))
+    for name, pairs in (("rivals", truth.rivals), ("friends", truth.friends)):
+        keys = {frozenset(pair) for pair in pairs}
+        for which, column in ((table, f"other_{name}"), (table_true, f"other_{name}_true")):
+            named = np.flatnonzero(which["kind"] == name)
+            other = [k for k in named if frozenset((which["i"][k], which["j"][k])) not in keys]
+            assert row[column] == len(other)
+        hits = sum(frozenset((i, j)) in keys for i, j, k in zip(*ijk(table)) if k == name)
+        assert row[name] == hits
+    every = judge(data.B, np.arange(200), share_true)
+    np.testing.assert_array_equal(every["kind"], table_true["kind"])
+
+
+def ijk(table):
+    return table["i"], table["j"], table["kind"]
+
+
+def test_each_finder_starts_in_its_own_way(monkeypatch):
+    asked, real = [], planted.find_shops
+
+    def spy(B, **rule):
+        asked.append(rule)
+        return real(B, **rule)
+
+    monkeypatch.setattr(planted, "find_shops", spy)
+    planted.run("middle", 1000, True)
+    assert [a["kinds"] for a in asked] == [("pair", "random"), ("pair",), ("random",)]
+
+
+def test_every_method_sorts_every_basket():
+    data, truth = market(1000, 600, 100, shops=(0.5, 0.3, 0.2), own=0.5)
+    B, kept = opponents.cleaned(data.B, truth)
+    sorted_ = dict(opponents.methods(B, 3, 2))
+    assert list(sorted_) == [
+        "k-means",
+        "k-means, rare products count more",
+        "topic model",
+        "topic model, one topic for a basket",
+        "co-clustering",
+        "co-clustering, rare products count more",
+        "never-together",
+    ]
+    for label in sorted_.values():
+        assert label.shape == kept.shop.shape and label.min() >= 0 and label.max() < 3
+
+
+def test_unsold_products_and_empty_baskets_are_dropped():
+    B = matrix([0, 0, 2], [0, 2, 2], (3, 4))  # basket 1 is empty, products 1 and 3 never sold
+    sold = np.array([[True, False, True, True], [False, True, False, True]])
+    truth = Truth(np.array([0, 1, 1]), np.array([3, 4, 5]), sold, [], [])
+    left, kept = opponents.cleaned(B, truth)
+    assert left.toarray().tolist() == [[1, 1], [0, 1]]
+    assert kept.shop.tolist() == [0, 1] and kept.taste.tolist() == [3, 5]
+    assert kept.sold.tolist() == [[True, True], [False, False]]
+    np.testing.assert_allclose(opponents.rare_count_more(left).toarray()[1], [0, np.log(2 / 2)])
+    assert opponents.rare_count_more(left)[0, 0] == pytest.approx(np.log(2))
+
+
+def test_opponents_are_told_the_number_of_shops_on_5000_baskets(monkeypatch):
+    told = []
+
+    def stand_in(B, shops, passes):
+        told.append((B.shape[0], shops, passes))
+        yield "x", np.zeros(B.shape[0], int)
+
+    monkeypatch.setattr(opponents, "methods", stand_in)
+    ((row,),) = opponents.run("5 shops", 1000, False).values()
+    assert told == [(5000, 5, 30)]
+    assert row[3:5] == (5, 1) and row[6] == pytest.approx(row[5])
+    opponents.run("2 shops", 1000, True)
+    assert told[1] == (3000, 2, 5)
+
+
+def test_the_counts_without_shops_of_null(monkeypatch):
+    # The finder is made blind (one shop), so the found shops and the true ones give two answers.
+    real = null.find_shops
+    monkeypatch.setattr(null, "find_shops", lambda B: real(B, fewest=10**9))
+    ((row,),) = null.run("three shops, no tastes", 1000, True).values()
+    row = dict(zip(null.FILES["null.csv"], row))
+    data, _ = market(1000, **null.parameters("three shops, no tastes", True))
+    plain = judge(data.B, np.arange(200))
+    assert row["friends_without"] == np.sum(plain["kind"] == "friends")
+    assert row["strangers_without"] == np.sum(plain["kind"] == "strangers") > 0
+    assert row["true_shops"] == 3 and row["shops"] == 1
+    assert row["friends"] == row["friends_without"] > row["friends_true"] == 0
+    assert row["rivals"] == row["strangers_without"] > row["rivals_true"] == 0

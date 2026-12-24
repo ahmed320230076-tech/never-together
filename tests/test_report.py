@@ -7,6 +7,7 @@ from conftest import from_lists, shops_from_labels
 from nevertogether.baskets import Baskets, popular
 from nevertogether.pairs import judge
 from nevertogether.report import (
+    _share,
     letter,
     pair_lines,
     save_csv,
@@ -279,3 +280,19 @@ def test_what_was_found_of_the_truth():
     assert "The truth: 1 shop (100% of the baskets). Found: 2 shops; 70% of the baskets" in out[0]
     assert out[1] == "Planted rivals found: 1 of 2. Other pairs called rivals: 2."
     assert out[2] == "Planted friends found: 1 of 1. Other pairs called friends: 0."
+
+
+def test_a_small_share_is_not_called_nothing_and_a_large_one_not_all():
+    said = {0: "0%", 0.004: "less than 1%", 0.01: "1%", 0.5: "50%", 0.99: "99%", 1: "100%"}
+    said[0.996] = "more than 99%"
+    assert {part: _share(part) for part in said} == said
+
+
+def test_no_warning_if_something_could_be_judged():
+    # one pair among others is enough
+    out = text(["neither", "friends", "neither"], expected=2.0)
+    assert "Warning" not in out and "the shops were found from the same baskets" in out
+    # no pair stands out, but the best-selling one had the chance to
+    rows = [("neither", 0, 1, 2, 2.0, 2.0), ("neither", 0, 1, 90, 90.0, 90.0)]
+    out = "\n".join(pair_lines(DATA, TwoShops, table_with(*rows), 1000, 3))
+    assert "Warning" not in out

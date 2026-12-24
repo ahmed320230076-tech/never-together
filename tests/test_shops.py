@@ -121,19 +121,31 @@ def test_every_start_is_tried(two_shops):
     assert tried == {("pair",): pairs, ("random",): 2, ("pair", "random"): pairs + 2}
 
 
-def test_the_best_start_has_own_products_on_both_sides(monkeypatch):
-    # Three starts: the first finds the most own products, but all of them on one side.
-    found = [(0, 90), (20, 30), (12, 11)]
+def cut_from(monkeypatch, found, **rule):
+    """The cut, if the starts find these numbers of own products, of 100 that are judged."""
     counts = iter(found)
 
     def own(B, side):
         return np.ones(100, bool), *(np.arange(100) < many for many in next(counts))
 
-    monkeypatch.setattr(shops_module, "_starts", lambda X, kinds: [(None, 1)] * 3)
+    monkeypatch.setattr(shops_module, "_starts", lambda X, kinds: [(None, 1)] * len(found))
     monkeypatch.setattr(shops_module, "two_groups", lambda X, start, rounds: np.zeros(1))
     monkeypatch.setattr(shops_module, "own_products", own)
-    _, cut = best_cut(from_lists([[0]], 1))
+    return best_cut(from_lists([[0]], 1), **rule)[1]
+
+
+def test_the_best_start_has_own_products_on_both_sides(monkeypatch):
+    # Three starts: the first finds the most own products, but all of them on one side.
+    found = [(0, 90), (20, 30), (12, 11)]
+    cut = cut_from(monkeypatch, found)
     assert cut.accepted and cut.own == (20, 30) and cut.candidates == found
+    # exactly enough on both sides, and of two starts that are equally good the first
+    assert cut_from(monkeypatch, [(30, 4), (5, 6), (6, 5)], fewest=5, share=0).own == (5, 6)
+
+
+@pytest.mark.parametrize("fewest, share, accepted", [(20, 0.5, 1), (21, 0.5, 0), (20, 0.51, 0)])
+def test_a_cut_is_accepted_from_the_limits_on(monkeypatch, fewest, share, accepted):
+    assert cut_from(monkeypatch, [(20, 30)], fewest=fewest, share=share).accepted == accepted
 
 
 def test_the_owner_is_the_shop_that_sells_it(two_shops):
@@ -198,3 +210,30 @@ def test_mixing_counts_baskets_with_own_products_of_two_shops():
 def test_very_few_baskets_are_one_shop():
     shops = find_shops(from_lists([[0, 1], [1], [0]], 2))
     assert len(shops.shares) == 1 and shops.tree == []
+
+
+def test_start_pairs_begin_with_the_largest_expected_number():
+    # Eight pairs of products that never meet, each pair sold less than the one before.
+    rng = np.random.default_rng(0)
+    draws = rng.random((2000, 8))
+    first = draws < 0.25 - 0.025 * np.arange(8)
+    second = draws > 0.75 + 0.025 * np.arange(8)
+    held = np.stack([first, second], axis=2).reshape(2000, 16)
+    B = matrix(*np.nonzero(held), held.shape)
+    pairs = [{2 * k, 2 * k + 1} for k in range(8)]
+    assert [set(pair) for pair in start_pairs(B, take=8)] == pairs
+    assert [set(pair) for pair in start_pairs(B)] == pairs[:6]
+
+
+def test_a_product_is_judged_if_its_absence_means_something():
+    # Side 1 has a tenth of all sales. Product 0 is sold 40 times, so about 4 sales are expected
+    # there, and none says little. For product 1, with 105 sales, it says enough.
+    B = from_lists([[0]] * 40 + [[1]] * 105 + [[2]] * 755 + [[2]] * 100, 3)
+    small = np.arange(1000) >= 900
+    for side, own_here in ((small, 1), (~small, 2)):  # the sides may be named the other way round
+        found = own_products(B, side)
+        assert list(found[0]) == [False, True, True]
+        assert list(found[own_here]) == [False, True, False] and not found[3 - own_here].any()
+    # thirty sales are enough, 29 are not
+    B = from_lists([[0]] * 30 + [[1]] * 29 + [[2]] * 141, 3)
+    assert list(own_products(B, np.arange(200) >= 100)[0]) == [True, False, True]

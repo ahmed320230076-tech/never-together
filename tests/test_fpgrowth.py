@@ -55,3 +55,20 @@ def test_rules_by_hand():
     assert lift == pytest.approx((3 / 4) / (4 / 6))
     assert len(rules(sets, len(baskets), 0.75)) == 2  # exactly the limit is enough
     assert rules(sets, len(baskets), 0.8) == []
+
+
+def test_rules_come_by_confidence_then_count_then_products():
+    sets = {(0,): 10, (1,): 5, (2,): 4, (0, 1): 5, (0, 2): 4, (1, 2): 2, (0, 1, 2): 2}
+    assert [rule[:4] for rule in rules(sets, 20, 0.4)] == [
+        ((1,), (0,), 5, 1.0),
+        ((2,), (0,), 4, 1.0),
+        ((1, 2), (0,), 2, 1.0),
+        ((0,), (1,), 5, 0.5),
+        ((0, 2), (1,), 2, 0.5),
+        ((2,), (0, 1), 2, 0.5),
+        ((2,), (1,), 2, 0.5),
+        ((0,), (2,), 4, 0.4),
+        ((0, 1), (2,), 2, 0.4),
+        ((1,), (0, 2), 2, 0.4),
+        ((1,), (2,), 2, 0.4),
+    ]

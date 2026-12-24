@@ -4,7 +4,7 @@ from conftest import from_lists, shops_from_labels, small_market
 
 from nevertogether.baskets import popular
 from nevertogether.market import market
-from nevertogether.pairs import classify, explained, judge, name_kinds, together
+from nevertogether.pairs import classify, explained, judge, least_expected, name_kinds, together
 from nevertogether.shops import find_shops, place
 
 
@@ -202,3 +202,18 @@ def test_baskets_with_places_for_one_pair_only():
     # although product 2 is by far the most sold.
     B = from_lists([[0, 1]] * 3 + [[0]] * 7 + [[1]] * 7 + [[2]] * 83, 3)
     assert kinds(judge(B, np.arange(3)))[0, 1] == "friends"
+
+
+def test_exactly_twice_and_exactly_a_fifth_are_neither():
+    friend, stranger = classify(np.array([2000, 2001, 200, 199]), np.full(4, 1000.0))
+    assert list(friend) == [False, True, False, False]
+    assert list(stranger) == [False, False, False, True]
+
+
+@pytest.mark.parametrize("many", [1, 10, 499_500])
+def test_from_the_least_expected_number_on_never_together_counts(many):
+    # one pair that never meets, among others that meet as often as expected
+    for part, called in ((1.001, True), (0.999, False)):
+        count, E = np.full(many, 1000), np.full(many, 1000.0)
+        count[0], E[0] = 0, part * least_expected(many)
+        assert classify(count, E)[1][0] == called

@@ -4,7 +4,7 @@ from conftest import from_lists
 from scipy.stats import poisson
 
 from nevertogether.baskets import matrix, popular, sales
-from nevertogether.chance import expected, fit, luck, usual_lift
+from nevertogether.chance import Model, _off, expected, fit, luck, usual_lift
 
 
 def random_table(seed, baskets, products):
@@ -123,6 +123,8 @@ def test_usual_lift_by_hand():
     lift = usual_lift(B, popular(B, 3))
     assert lift[0, 1] == pytest.approx(2 * 4 / (3 * 2))
     assert lift[0, 2] == 0
+    # two products that were sold once, in the same of four baskets
+    assert usual_lift(from_lists([[0, 1], [2], [2], [2]], 3), [0, 1])[0, 1] == pytest.approx(4)
 
 
 def test_luck_is_the_poisson_tail():
@@ -144,3 +146,18 @@ def test_the_expected_number_is_never_below_zero():
     B = from_lists([[0]] * 90 + [[1]] * 5 + [[2]] * 5, 3)
     E = expected(fit(B), np.arange(3))
     assert E[1, 2] == 0 and E.min() >= 0
+
+
+def test_a_size_where_every_basket_holds_everything_leaves_nothing_to_chance():
+    # Four baskets where both products are as likely as not, three that hold both for certain.
+    model = Model(np.ones(2), np.array([1, 1e300]), np.array([1, 2]), np.array([4.0, 3.0]), None)
+    model.room = np.array([0.5, 0.0])
+    # 4 baskets with one of two products: 4 / 4, and less because they compete, 4 / 16 / (1 / 2)
+    assert expected(model, [0, 1])[0, 1] == pytest.approx(4 / 4 - 4 / 16 / (1 / 2) + 3)
+
+
+def test_how_far_a_margin_is_off():
+    # relative above 1 (20 for 10), and not below (0.5 for 0.25)
+    assert _off(np.array([0.5, 20.0]), np.array([0.25, 10.0])) == 1
+    assert _off(np.array([0.5, 11.0]), np.array([0.25, 10.0])) == 0.25
+    assert _off(np.array([]), np.array([])) == 0

@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 import sys
 from functools import partial
@@ -120,10 +121,12 @@ def test_demo(capsys, monkeypatch):
     assert out.splitlines()[2:] != other.splitlines()[2:]  # not only the line with the seed
 
 
-@pytest.mark.parametrize("more", [["--shops", "6"], ["--shops", "0"], ["--seed", "-1"]])
+@pytest.mark.parametrize(
+    "more", [["--shops", "6"], ["--shops", "0"], ["--seed", "-1"], ["--see", "1"]]
+)
 def test_bad_demo_options(capsys, more):
     code, out, err = run(capsys, "demo", *more)
-    assert code == 2 and "must be" in err and not out
+    assert code == 2 and ("must be" in err or "see --help" in err) and not out
 
 
 def program(*args):
@@ -150,3 +153,28 @@ def test_the_reader_of_the_output_may_leave(files):
         process.stdout.close()  # what "| head" does
         assert process.stderr.read() == ""
         assert process.wait(timeout=60) == 1
+
+
+def test_the_shops_of_the_demo():
+    assert list(cli.DEMO_SHOPS) == [1, 2, 3, 4, 5]
+    for number, shares in cli.DEMO_SHOPS.items():
+        assert len(shares) == number and sum(shares) == pytest.approx(1)
+        assert min(shares) >= 0.1 and list(shares) == sorted(shares, reverse=True)
+
+
+@pytest.mark.parametrize("missing", ["--basket", "--product"])
+def test_both_columns_must_be_named(capsys, files, missing):
+    named = {"--basket": "order", "--product": "product"}
+    del named[missing]
+    code, out, err = run(capsys, files[0], *next(iter(named.items())))
+    assert code == 2 and missing in err and "see --help" in err and not out
+
+
+def test_the_limits_of_top_and_the_defaults(capsys, files):
+    assert run(capsys, *columns(files), "--top", 2)[0] == 0
+    assert run(capsys, *columns(files), "--top", cli.MOST_TOP)[0] == 0
+    code, _, err = run(capsys, *columns(files), "--top", cli.MOST_TOP + 1)
+    assert code == 2 and f"from 2 to {cli.MOST_TOP}" in err
+    parser = cli._file_parser()
+    args, words = parser.parse_args(["x", "--basket", "a", "--product", "b"]), parser.format_help()
+    assert re.findall(r"\(default\s+(\d+)\)", words) == [str(args.top), str(args.show)]

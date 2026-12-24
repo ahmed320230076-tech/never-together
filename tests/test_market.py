@@ -2,7 +2,16 @@ import numpy as np
 import pytest
 
 from nevertogether.baskets import sales
-from nevertogether.market import market, right_share
+from nevertogether.market import (
+    ADJECTIVES,
+    NOUNS,
+    TAKEN_OUT,
+    _names,
+    _plant,
+    _plant_pairs,
+    market,
+    right_share,
+)
 
 
 @pytest.fixture(scope="module")
@@ -66,3 +75,28 @@ def test_the_right_share_matches_shops_one_to_one():
     assert right_share(np.array([0, 0, 0, 0, 0, 0]), true) == pytest.approx(4 / 6)
     # Shop 0 was cut in two: only its larger part is right.
     assert right_share(np.array([0, 0, 0, 2, 1, 1]), true) == pytest.approx(5 / 6)
+
+
+def test_names_are_words_and_after_them_numbers():
+    words = len(ADJECTIVES) * len(NOUNS)
+    names = _names(words + 2)
+    assert names[words:] == [f"product {words + 1}", f"product {words + 2}"]
+    assert len(set(names)) == words + 2 and _names(3) == names[:3]
+    assert all(one in ADJECTIVES and two in NOUNS for one, two in map(str.split, names[:words]))
+
+
+def test_where_the_planted_pairs_are_taken_from():
+    # 8 of 12 products are sold here: the rivals are the best-sellers, the friends start half-way
+    here = np.array([[9.0, 8, 7, 6, 5, 4, 3, 2, 0, 0, 0, 0]])
+    assert _plant_pairs(here, 1, 1) == ([(0, 1)], [(4, 5)])
+    # a pair needs two products that are sold
+    assert _plant_pairs(np.array([[2.0, 1, 0]]), 1, 0) == ([(0, 1)], [])
+    with pytest.raises(ValueError):
+        _plant_pairs(np.array([[2.0, 0, 0]]), 1, 0)
+
+
+def test_both_rivals_leave_equally_often():
+    held = np.ones((10_000, 2), bool)
+    _plant(np.random.default_rng(0), held, held.copy(), [(0, 1)], [])
+    assert np.mean(held.sum(axis=1) == 1) == pytest.approx(TAKEN_OUT, abs=0.01)
+    assert abs(np.subtract(*held.sum(axis=0))) < 500  # five times its spread

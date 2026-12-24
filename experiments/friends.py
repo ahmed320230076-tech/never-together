@@ -5,13 +5,11 @@ a pair that helped to make a shop is not judged with that same shop. The aisles 
 are read only here: the finder never sees them, so they can check the kinds.
 """
 
-import csv
-
 import numpy as np
 
 import common
 from chance import the_baskets
-from common import TOP, halves, median
+from common import TOP, aisles, halves, median
 from nevertogether.baskets import popular, sales
 from nevertogether.pairs import explained, judge
 from nevertogether.shops import find_shops, place
@@ -47,23 +45,12 @@ LEASTS = (0, 20)  # of the fair expected number
 NEAR, WITHIN = 10, 0.1  # random pairs for each pair, with an expected number this close
 LISTED = 12
 SQUARE, OWN_IN_SQUARE = 60, 20
-DIRECTIONS, QUICK_DIRECTIONS = 10, 2
+QUICK_DIRECTIONS = 2
 
 
 def jobs(quick):
-    directions = range(QUICK_DIRECTIONS if quick else DIRECTIONS)
+    directions = common.DIRECTIONS[: QUICK_DIRECTIONS if quick else None]
     return [*(("direction", direction) for direction in directions), ("all", 0)]
-
-
-def aisles(names):
-    """The aisle of every column. The baskets know their products by name only."""
-    known = {}
-    with open(common.real_files()[1], encoding="utf-8-sig", newline="") as file:
-        for row in csv.DictReader(file):
-            name = " ".join(row["product_name"].split())  # as the package shows it
-            known[name] = known[f"{name} ({row['product_id']})"] = row["aisle_id"]
-    # A product that products.csv does not know has its own aisle, shared with no other.
-    return np.array([known.get(name, f"unknown: {name}") for name in names])
 
 
 def near_pairs(E, rows, rng):

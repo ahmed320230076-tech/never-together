@@ -31,8 +31,11 @@ def jobs(quick):
 
 
 def least_count(support, baskets):
-    """The smallest number of baskets that is this share of all, as the notebook counts it."""
-    return ceil(round(support * baskets, 9))
+    """The smallest number of baskets that is this share of all, as the notebook counts it.
+
+    At least 2: a set of one basket is no pattern, and in a small file there are far too many.
+    """
+    return max(2, ceil(round(support * baskets, 9)))
 
 
 def in_main_shop(has_left, has_right, share):

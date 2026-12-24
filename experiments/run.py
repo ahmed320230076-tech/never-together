@@ -183,13 +183,29 @@ def most_processes(name, processes):
     return min(processes, MOST_READERS) if name in REAL else processes
 
 
+def data_fault(folder):
+    """What is wrong with the files in --data, or None."""
+    from common import check_columns  # not at the top: it imports numpy
+    from nevertogether.baskets import Problem
+
+    try:
+        check_columns(folder)
+    except Problem as problem:
+        return str(problem)
+
+
 def main(argv=None):
-    """Exit code 0, 1 if a job failed, 130 after Ctrl+C."""
+    """Exit code 0, 1 if a job failed, 2 for wrong files in --data, 130 after Ctrl+C."""
     args = parse(argv)
     # The workers import the experiments and the package from the same places as we do.
     for folder in (PROJECT / "src", PROJECT / "experiments"):
         if str(folder) not in sys.path:
             sys.path.insert(0, str(folder))
+    if any(name in REAL for name in args.names):
+        fault = data_fault(args.data)
+        if fault:
+            print(f"--data: {fault}", file=sys.stderr)
+            return 2
     if args.data:
         os.environ["BASKETS_DATA"] = str(Path(args.data).resolve())  # the workers read it, too
     else:

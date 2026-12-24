@@ -39,7 +39,14 @@ def fakes(tmp_path, monkeypatch):
     monkeypatch.setattr(run, "REAL", ("fake_real",))
     monkeypatch.setattr(run, "MADE_UP", ("fake_made",))
     monkeypatch.setenv("BASKETS_DATA", "")  # main sets it; this puts the old state back
+    write_data(tmp_path)
     return tmp_path
+
+
+def write_data(folder, orders="order_id,product_id", products="product_id,product_name,aisle_id"):
+    """Files with the column names that are looked for before the experiments start."""
+    (folder / "order_products.csv").write_text(f"{orders}\n1,2\n", encoding="utf-8")
+    (folder / "products.csv").write_text(f"{products}\n2,a,3\n", encoding="utf-8")
 
 
 def read_rows(path):
@@ -88,6 +95,31 @@ def test_without_data_only_the_made_up_experiments_run(fakes, capsys):
         "fake_made.csv",
         "fake_real.csv",
     ]
+
+
+@pytest.mark.parametrize(
+    ("files", "sentence"),
+    [
+        ({"products": "product_id,product_name"}, "products.csv has no column aisle_id"),
+        ({"orders": "order,product"}, "order_products.csv has no column order_id, product_id"),
+    ],
+)
+def test_a_missing_column_is_said_before_anything_runs(fakes, capsys, files, sentence):
+    write_data(fakes, **files)
+    assert run.main(["--processes", "1", "--data", str(fakes), "--out", str(fakes / "out")]) == 2
+    assert capsys.readouterr().err == f"--data: {sentence}\n"
+    assert not (fakes / "out").exists()
+    # the made-up markets alone need no files
+    argv = ["--only", "fake_made", "--processes", "1", "--data", str(fakes)]
+    assert run.main([*argv, "--out", str(fakes / "made")]) == 0
+
+
+@pytest.mark.parametrize("name", ["order_products.csv", "products.csv"])
+def test_a_missing_file_is_said_before_anything_runs(fakes, capsys, name):
+    (fakes / name).unlink()
+    assert run.main(["--data", str(fakes), "--out", str(fakes / "out")]) == 2
+    message = capsys.readouterr().err
+    assert "the folder --data holds no file" in message and message.count("\n") == 1
 
 
 def test_the_rows_stay_in_job_order_and_commas_stay_in_one_cell(fakes):

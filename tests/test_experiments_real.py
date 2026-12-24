@@ -536,6 +536,7 @@ def test_a_rule_that_is_only_the_shop_is_not_still_there():
     B = from_lists([[0, 1], [0], [1, 2]], 3)
     assert rules.holding(B, (0, 1)).tolist() == [True, False, False]
     assert rules.least_count(0.01, 10000) == 100 and rules.least_count(0.005, 131209) == 657
+    assert rules.least_count(0.01, 60) == rules.least_count(0.002, 1) == 2  # never a set of one
 
 
 def test_a_basket_counts_in_every_shop_by_its_share():

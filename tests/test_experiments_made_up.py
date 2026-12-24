@@ -12,6 +12,7 @@ import run
 from nevertogether.baskets import matrix
 from nevertogether.market import Truth, market, right_share
 from nevertogether.pairs import judge
+from nevertogether.shops import find_shops
 
 NAMES = "planted,opponents,null"
 MODULES = (planted, opponents, null)
@@ -112,6 +113,9 @@ def test_the_rows_of_the_quick_run(quick):
     assert [r["method"] for r in rows[:7]] == [r["method"] for r in rows[7:]]
     assert rows[6]["method"] == "never-together"
     assert all(0 < float(r["right"]) <= 1 and 0 < float(r["right_own"]) <= 1 for r in rows)
+    for row in rows:  # only never-together is not told the number of shops
+        assert (row["right_number"] in ("0", "1")) == (row["method"] == "never-together")
+        assert (row["right_number"] == "") == (row["method"] != "never-together")
 
     for row in read_rows(quick, "null"):
         if row["setting"] == "three shops, no tastes":  # all that is found there is invented
@@ -163,6 +167,8 @@ def test_the_true_shops_are_given_as_shares_of_0_and_1(monkeypatch):
     share_found, table = seen[1]
     assert len(seen) == 2 and not np.array_equal(share_found, share_true)
     row = dict(zip(planted.FILES["planted.csv"], rows[0]))
+    right, right_own = planted.right_shares(data.B, share_found.argmax(axis=1), truth)
+    assert (row["right"], row["right_own"]) == (right, right_own) and right != right_own
     for name, pairs in (("rivals", truth.rivals), ("friends", truth.friends)):
         keys = {frozenset(pair) for pair in pairs}
         for which, column in ((table, f"other_{name}"), (table_true, f"other_{name}_true")):
@@ -188,13 +194,17 @@ def test_each_finder_starts_in_its_own_way(monkeypatch):
 
     monkeypatch.setattr(planted, "find_shops", spy)
     planted.run("middle", 1000, True)
-    assert [a["kinds"] for a in asked] == [("pair", "random"), ("pair",), ("random",)]
+    # the package's own rule: nothing but the starts is changed
+    assert asked == [{"kinds": ("pair", "random")}, {"kinds": ("pair",)}, {"kinds": ("random",)}]
 
 
 def test_every_method_sorts_every_basket():
     data, truth = market(1000, 600, 100, shops=(0.5, 0.3, 0.2), own=0.5)
     B, kept = opponents.cleaned(data.B, truth)
-    sorted_ = dict(opponents.methods(B, 3, 2))
+    out = list(opponents.methods(B, 3, 2))
+    sorted_ = {name: label for name, label, _ in out}
+    assert [found for _, _, found in out][:-1] == [None] * 6
+    assert out[-1][2] == len(find_shops(B).shares)
     assert list(sorted_) == [
         "k-means",
         "k-means, rare products count more",
@@ -206,6 +216,39 @@ def test_every_method_sorts_every_basket():
     ]
     for label in sorted_.values():
         assert label.shape == kept.shop.shape and label.min() >= 0 and label.max() < 3
+
+
+def test_the_other_methods_get_a_fair_start():
+    data, truth = market(1000, 1500, 200, shops=(0.5, 0.5), own=0.5, strength=0.0)
+    B, truth = opponents.cleaned(data.B, truth)
+    # on an easy market k-means is right, which it is only with the baskets scaled a second time
+    assert planted.right_shares(B, opponents.kmeans(B, 2), truth)[0] > 0.9
+
+
+def test_the_topic_model_has_up_to_100_passes_and_stops_when_settled(monkeypatch):
+    made = []
+
+    class Model(opponents.LatentDirichletAllocation):
+        def fit_transform(self, X, y=None):
+            made.append(self)
+            return super().fit_transform(X)
+
+    monkeypatch.setattr(opponents, "LatentDirichletAllocation", Model)
+    data, _ = market(1000, 600, 100, shops=(0.5, 0.5), own=0.5)
+    opponents.topic_model(data.B, 2, opponents.PASSES)
+    (model,) = made
+    assert (model.max_iter, model.evaluate_every, model.perp_tol) == (100, 10, 0.01)
+    assert model.n_iter_ < 100  # it has settled before
+
+
+def test_the_number_of_shops_of_never_together_is_told(monkeypatch):
+    def stand_in(B, shops, passes):
+        for name, found in (("told", None), ("never-together", 3), ("never-together", 2)):
+            yield name, np.zeros(B.shape[0], int), found
+
+    monkeypatch.setattr(opponents, "methods", stand_in)
+    rows = opponents.run("2 shops", 1000, True)["opponents.csv"]
+    assert [row[-1] for row in rows] == [None, 0, 1]
 
 
 def test_unsold_products_and_empty_baskets_are_dropped():
@@ -225,11 +268,11 @@ def test_opponents_are_told_the_number_of_shops_on_5000_baskets(monkeypatch):
 
     def stand_in(B, shops, passes):
         told.append((B.shape[0], shops, passes))
-        yield "x", np.zeros(B.shape[0], int)
+        yield "x", np.zeros(B.shape[0], int), None
 
     monkeypatch.setattr(opponents, "methods", stand_in)
     ((row,),) = opponents.run("5 shops", 1000, False).values()
-    assert told == [(5000, 5, 30)]
+    assert told == [(5000, 5, 100)]
     assert row[3:5] == (5, 1) and row[6] == pytest.approx(row[5])
     opponents.run("2 shops", 1000, True)
     assert told[1] == (3000, 2, 5)

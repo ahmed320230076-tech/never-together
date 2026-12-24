@@ -202,9 +202,10 @@ def what_never_meets():
            "only. In the refused cuts one side has fewer than {} of them, or both sides together "
            "have at most {}%.", WORDS[len(rows("cuts", setting="all", chosen=1, accepted=1))],
            f"{100 * min(own[1]):.1f}", shops.FEWEST_OWN, f"{100 * max(own[0]):.1f}")
-    yield ("a more sensitive rule, with {} instead of {} own products and {}% instead of {}%, finds "
-           "one in {} of {} runs.", changed["fewest"], shops.FEWEST_OWN, percent(changed["share"]),
-           percent(shops.OWN_SHARE), sum(r["shops"] == 4 for r in sensitive), len(sensitive))
+    yield ("a more sensitive rule, with {} instead of {} own products and {}% instead of {}%, "
+           "finds one in {} of {} runs.", changed["fewest"], shops.FEWEST_OWN,
+           percent(changed["share"]), percent(shops.OWN_SHARE),
+           sum(r["shops"] == 4 for r in sensitive), len(sensitive))
     yield ("A fourth, smaller shop is still possible:",)
     assert all(r["gone"] == 0 and r["still"] == r["rules"] > 0 for r in table("rules"))
     yield ("All rules stay rules inside their shop.",)

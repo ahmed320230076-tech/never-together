@@ -119,7 +119,12 @@ def test_jobs_of_the_full_run():
     assert chance.jobs(False) == [("real", 0), *(("shuffled", s) for s in range(1, 21))]
     jobs = shops.jobs(False)
     assert len(jobs) == 1 + 8 * 5 + 40 and jobs[0] == ("all", 0)
-    assert {setting for setting, _ in jobs[1:]} == {*shops.RULES, *shops.PARTS, "shuffled", "hidden"}
+    assert {setting for setting, _ in jobs[1:]} == {
+        *shops.RULES,
+        *shops.PARTS,
+        "shuffled",
+        "hidden",
+    }
     assert jobs[-40:] == [("hidden", rank) for rank in range(40)]
     assert [seed for setting, seed in jobs if setting == "shuffled"] == [0, 1, 2, 3, 4]
     assert shops.RARE == 0.001 and common.TOP == 1000 and list(common.DIRECTIONS) == [*range(10)]
@@ -533,7 +538,9 @@ def test_the_pairs_judged_are_the_most_sold_of_the_counted_baskets(made, monkeyp
     monkeypatch.setattr(friends, "TOP", 100)
     assert not np.array_equal(popular(learn, 100), popular(counted, 100))  # the test can tell
     seen = []
-    monkeypatch.setattr(friends, "judge", lambda B, top, share: seen.append(top) or judge(B, top, share))
+    monkeypatch.setattr(
+        friends, "judge", lambda B, top, share: seen.append(top) or judge(B, top, share)
+    )
     friends.run("direction", 3, True)
     np.testing.assert_array_equal(seen[0], popular(counted, 100))
 
@@ -712,7 +719,8 @@ def two_shops_with_known_rules():
     """
     rng = np.random.default_rng(0)
     a, b = [n < 10 for n in range(20)], [n < 4 or 10 <= n < 16 for n in range(20)]
-    c, d = [n % 2 == 0 for n in range(20)], [n % 2 == 0 and n < 14 or n in (1, 3, 5) for n in range(20)]
+    c = [n % 2 == 0 for n in range(20)]
+    d = [n % 2 == 0 and n < 14 or n in (1, 3, 5) for n in range(20)]
     baskets = []
     for n in range(2000):
         shop = n % 2

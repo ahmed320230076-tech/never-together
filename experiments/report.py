@@ -288,7 +288,8 @@ def shops_block(folder, full=False):
         )
     half = [row[key] for row in agreement for key in ("own_first", "own_second")]
     every = all(row["both"] == row["same_shop"] for row in agreement)
-    same = "all of these" if every else f"{middle(column(agreement, 'same_shop'), full=full)} of these"
+    kept = middle(column(agreement, "same_shop"), full=full)
+    same = "all of these" if every else f"{kept} of these"
     header = "Shop|Share of the baskets|Own products|For example"
     return table(header, lines, left=(0, 3)) + under(
         "A shop is a group of baskets that the program finds; it may be a region or a warehouse "
@@ -754,15 +755,18 @@ LESS_DATA = partial(
     settings=("halves", "25%", "10%", "5%"),
     note="A part of all real baskets to learn from, tried on a random half of the rest.",
 )
+
+
 def sensitive_table(folder, full=True):
     """The note takes both rules from the code."""
     rule = constant("shops", "RULES")["sensitive"]
-    own, share = constant("nevertogether.shops", "FEWEST_OWN"), constant(
-        "nevertogether.shops", "OWN_SHARE"
-    )
+    own = constant("nevertogether.shops", "FEWEST_OWN")
+    share = constant("nevertogether.shops", "OWN_SHARE")
     note = f"Sensitive: a cut needs {rule['fewest']} own products on both sides and "
     note += f"{100 * rule['share']:g}% of the judged ones, not {own} and {100 * share:g}%."
     return parts_table(folder, full, ("halves", "sensitive"), note)
+
+
 EXTRA = {
     "Three finders, made-up supermarkets": finders_table,
     "Three finders, real baskets": REAL_FINDERS,

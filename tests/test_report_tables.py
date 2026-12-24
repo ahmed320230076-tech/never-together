@@ -142,8 +142,8 @@ FRIEND_VALUES = {
     "rivals": (999, 999, 0.1, 0.1, 9, 9, 9),
 }
 FRIEND_COLUMNS = (
-    "setting seed least kind pairs same_aisle near near_same_aisle ratio ratio_with_shops explained "
-    "together expected with_shops over"
+    "setting seed least kind pairs same_aisle near near_same_aisle ratio ratio_with_shops "
+    "explained together expected with_shops over"
 )
 # Sums of together, expected and with_shops in the three directions. The shops explain 20, 30 and
 # 90 % of the 1,000, 800 and 100 baskets that are missing; the median is 30 %.
@@ -489,7 +489,9 @@ def test_finders_and_rules_of_the_finder(folder):
     assert [row[0] for row in rows_of(report.LESS_DATA(folder, True))] == ["halves", "25%"]
     sensitive = report.sensitive_table(folder)
     assert rows_of(sensitive)[1][3] == "5 shops in 1 run"
-    assert "needs 5 own products on both sides and 5% of the judged ones, not 10 and 15%" in sensitive
+    assert (
+        "needs 5 own products on both sides and 5% of the judged ones, not 10 and 15%" in sensitive
+    )
 
 
 def test_the_expected_numbers_class_by_class(folder):

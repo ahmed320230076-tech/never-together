@@ -106,7 +106,8 @@ def kind_rows(setting, seed, table, same, rng):
                 over = count[here] > FRIEND * with_shops[here]
             else:  # strangers and rivals
                 over = count[here] < STRANGER * with_shops[here]
-            typical = (*ratios, median(part[here]), *sums, float(over.mean()) if len(here) else None)
+            share = float(over.mean()) if len(here) else None
+            typical = (*ratios, median(part[here]), *sums, share)
             rows.append((setting, seed, least, name, *counts, *typical))
     return rows
 

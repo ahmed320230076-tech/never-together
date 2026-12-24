@@ -3,8 +3,8 @@ from conftest import from_lists, shops_from_labels, small_market
 
 from nevertogether.baskets import popular
 from nevertogether.market import market
-from nevertogether.pairs import _classify, judge, together
-from nevertogether.shops import find_shops
+from nevertogether.pairs import classify, judge, together
+from nevertogether.shops import find_shops, place
 
 
 def kinds(table):
@@ -28,7 +28,7 @@ def test_planted_rivals_and_friends_are_found():
 
 def test_planted_pairs_in_two_shops(two_shops):
     data, truth, shops = two_shops
-    found = kinds(judge(data.B, np.arange(data.B.shape[1]), shops))
+    found = kinds(judge(data.B, np.arange(data.B.shape[1]), place(shops, data.B)))
     assert sum(found[tuple(sorted(pair))] == "rivals" for pair in truth.rivals) == 4
     assert sum(found[tuple(sorted(pair))] == "friends" for pair in truth.friends) >= 3
 
@@ -43,7 +43,7 @@ def test_nothing_is_found_where_nothing_is_planted():
 def test_shops_and_their_pairs():
     data, truth = small_market(1, 2, rivals=0, friends=0, strength=0)
     shops = find_shops(data.B)
-    table = judge(data.B, popular(data.B, 100), shops)
+    table = judge(data.B, popular(data.B, 100), place(shops, data.B))
     sold = truth.sold.astype(int)
     apart = np.flatnonzero(table["kind"] == "cannot meet")
     assert len(apart) > 100
@@ -79,7 +79,7 @@ def hand_made_shops():
 
 def test_every_kind_by_hand():
     B, shops = hand_made_shops()
-    table = judge(B, np.arange(30), shops)
+    table = judge(B, np.arange(30), place(shops, B))
     found = kinds(table)
     assert found[0, 1] == "neighbours"
     assert found[2, 3] == "rivals"
@@ -102,11 +102,11 @@ def test_without_shops_there_are_three_kinds():
 def test_the_limits():
     # more than twice, less than a fifth; each number large enough not to be luck
     count = np.array([201, 199, 150, 30, 21, 19])
-    friend, stranger = _classify(count, np.full(6, 100.0))
+    friend, stranger = classify(count, np.full(6, 100.0))
     assert list(friend) == [True, False, False, False, False, False]
     assert list(stranger) == [False, False, False, False, False, True]
     # three times the expected number, but only 3 against 1: that can be luck
-    assert not _classify(np.array([3]), np.array([1.0]))[0][0]
+    assert not classify(np.array([3]), np.array([1.0]))[0][0]
 
 
 def test_a_small_difference_is_not_called():

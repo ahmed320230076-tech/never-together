@@ -19,7 +19,6 @@ for different customers or errands, such as fresh spinach and cola.
 import numpy as np
 
 from .chance import expected, fit, luck
-from .shops import place
 
 FRIEND = 2.0  # more than this times the expected number
 STRANGER = 0.2  # less than this times the expected number
@@ -38,7 +37,7 @@ def least_expected(pairs):
     return float(-np.log(RISK / max(pairs, 1)))
 
 
-def _classify(together, E):
+def classify(together, E):
     """(friend, stranger) as yes/no arrays, one entry for each pair."""
     limit = np.log(RISK / max(len(together), 1))
     friend = together > FRIEND * E
@@ -50,32 +49,32 @@ def _classify(together, E):
     return friend, stranger
 
 
-def _expected_with_shops(B, products, shops):
+def _expected_with_shops(B, products, share):
     """Sum over the shops of the expected number, each basket counted by its share of the shop."""
-    share = place(shops, B)
     total = 0
     for k in range(share.shape[1]):
         total = total + expected(fit(B, share[:, k]), products)
     return total
 
 
-def judge(B, products, shops=None):
+def judge(B, products, share=None):
     """A table of all pairs of these products, as a dict of arrays of one length.
 
-    i, j are columns of B. with_shops is NaN and kind knows only friends, strangers and neither
-    when no shops are given.
+    `share` (baskets x shops) says how much of every basket belongs to each shop, as shops.place
+    does. Without it, with_shops is NaN and kind knows only friends, strangers and neither.
+    i and j are columns of B.
     """
     products = np.asarray(products)
     a, b = np.triu_indices(len(products), 1)
     count = together(B, products)[a, b].astype(np.int64)
     E = expected(fit(B), products)[a, b]
-    friend, stranger = _classify(count, E)
+    friend, stranger = classify(count, E)
     kind = np.full(len(a), "neither", dtype="<U11")
     kind[friend], kind[stranger] = "friends", "strangers"
     with_shops = np.full(len(a), np.nan)
-    if shops is not None:
-        with_shops = _expected_with_shops(B, products, shops)[a, b]
-        still_friend, still_stranger = _classify(count, with_shops)
+    if share is not None:
+        with_shops = _expected_with_shops(B, products, share)[a, b]
+        still_friend, still_stranger = classify(count, with_shops)
         kind[friend & ~still_friend] = "neighbours"
         kind[stranger & still_stranger] = "rivals"
         kind[stranger & (with_shops < CANNOT_MEET)] = "cannot meet"

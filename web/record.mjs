@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { click, close, errors, open, PAGE, picture, run, send, until, view } from "./browser.mjs";
 
 const OUT = fileURLToPath(new URL("./demo.gif", import.meta.url));
-// Identical frames become one longer frame; all frames share one palette of 96 colours.
+// Identical frames become one longer frame; all frames share one palette of 48 colours.
 const BUILD = `
 import sys
 from pathlib import Path
@@ -27,7 +27,7 @@ picks = [frames[0], frames[len(frames) // 3], frames[len(frames) // 2], frames[-
 sample = Image.new("RGB", (frames[0].width, frames[0].height * len(picks)))
 for row, frame in enumerate(picks):
     sample.paste(frame, (0, row * frame.height))
-palette = sample.quantize(96, method=Image.Quantize.MEDIANCUT)
+palette = sample.quantize(48, method=Image.Quantize.MEDIANCUT)
 small = [f.quantize(palette=palette, dither=Image.Dither.NONE) for f in frames]
 durations = [max(20, b - a) for a, b in zip(times, times[1:])]
 small[0].save(out, save_all=True, append_images=small[1:], duration=durations, loop=0, optimize=True)
@@ -35,7 +35,7 @@ print(len(small), "frames,", sum(durations) / 1000, "seconds")
 `;
 
 const ready = `document.getElementById("take").getAttribute("aria-disabled") === "false"`;
-const STEP = 80; // milliseconds
+const STEP = 120; // milliseconds
 const folder = mkdtempSync(join(tmpdir(), "never-frames-"));
 const times = [];
 let clip;

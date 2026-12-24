@@ -12,7 +12,7 @@ license = "MIT"
 dependencies = ["numpy>=1.25", "scipy>=1.11"]
 
 [project.optional-dependencies]
-dev = ["matplotlib", "pytest", "ruff"]
+dev = ["matplotlib", "pytest", "ruff", "scikit-learn"]
 experiments = ["matplotlib", "scikit-learn"]
 
 [project.scripts]

@@ -9,7 +9,7 @@ from .baskets import Problem, popular, read
 from .market import market
 from .pairs import judge
 from .report import pair_lines, save_csv, shop_lines, size_lines, truth_lines
-from .shops import find_shops
+from .shops import find_shops, place
 
 MOST_TOP = 5000  # memory grows with the square of the products
 DEMO_OWN = 0.5  # half of the products are sold in one shop only
@@ -83,7 +83,7 @@ def _analyse(data, top, show):
     shops = find_shops(data.B)
     print()
     print("\n".join(shop_lines(data, shops)), flush=True)
-    table = judge(data.B, popular(data.B, top), shops)
+    table = judge(data.B, popular(data.B, top), place(shops, data.B))
     print()
     print("\n".join(pair_lines(data, shops, table, top, show)))
     return shops, table

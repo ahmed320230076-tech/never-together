@@ -18,7 +18,12 @@ little less often than P_ib P_jb says. The expected number of baskets with both 
     E = sum over the baskets of  P_ib P_jb - Q_ib Q_jb / (sum of Q_kb over all products k)
 
 with Q = P (1 - P). It is the first-order formula for samples of a fixed size (Hajek 1964). The
-tests compare it with baskets that are really shuffled.
+tests compare it with baskets that are really shuffled. A basket with one product holds no pair, so
+it is left out of the sum (it counts in the margins, as every basket does).
+
+The formula is an approximation for a large catalogue. For a small one it is too high: with n
+equally popular products in baskets of two, the true number per basket is 2 / (n (n - 1)), and the
+formula gives 1 + 1/n - 2/n^2 times as much. That is 11 % too high for 6 products and 1 % for 100.
 """
 
 from dataclasses import dataclass
@@ -82,18 +87,10 @@ def expected(model, products):
     """In how many baskets each pair of these products is expected. The diagonal has no meaning."""
     P = model.table(products)
     Q = P * (1 - P)
-    share = np.divide(model.counts, model.room, out=np.zeros_like(model.y), where=model.room > 0)
-    E = (P * model.counts) @ P.T - (Q * share) @ Q.T
-    return np.maximum(E, 0)  # baskets with one product only can take it a little below 0
-
-
-def usual_lift(B, products):
-    """n_ij N / (n_i n_j) for all pairs of these products, for the comparison."""
-    T = B[:, products]
-    together = (T.T @ T).toarray().astype(np.float64)
-    n = together.diagonal()
-    product = np.outer(n, n)
-    return np.divide(together * B.shape[0], product, out=np.zeros_like(product), where=product > 0)
+    counts = np.where(model.sizes == 1, 0, model.counts)  # one product makes no pair
+    share = np.divide(counts, model.room, out=np.zeros_like(model.y), where=model.room > 0)
+    E = (P * counts) @ P.T - (Q * share) @ Q.T
+    return np.maximum(E, 0)  # where the sizes leave little to chance, it can go below 0
 
 
 def luck(together, E):

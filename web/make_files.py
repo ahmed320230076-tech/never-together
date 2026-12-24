@@ -73,12 +73,13 @@ def chance(b, weight):
     p = x[:, None] * y[None] / (1 + x[:, None] * y[None])
     q = p * (1 - p)  # the products of a basket compete for its places
     both = p[:, None, :] * p[None, :, :] - q[:, None, :] * q[None, :, :] / q.sum(0)
+    pairs = np.where(sizes > 1, count, 0)  # a basket with one product holds no pair
     return {
         "x": x,
         "y": y,
         "sizes": sizes,
         "count": count,
-        "E": np.maximum(both @ count, 0),
+        "E": np.maximum(both @ pairs, 0),
     }
 
 

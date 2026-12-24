@@ -39,9 +39,13 @@ def least_expected(pairs):
 
 
 def classify(together, E):
-    """(friend, stranger) as yes/no arrays, one entry for each pair."""
+    """(friend, stranger) as yes/no arrays, one entry for each pair.
+
+    A pair with E = 0 is no friend: in a very small catalogue the formula of chance.expected can
+    go below 0 and is then cut off there, so one basket would look like a wonder.
+    """
     limit = np.log(RISK / max(len(together), 1))
-    friend = together > FRIEND * E
+    friend = (together > FRIEND * E) & (E > 0)
     stranger = together < STRANGER * E
     some = np.flatnonzero(friend | stranger)  # luck is costly, so only where it matters
     by_luck = some[luck(together[some], E[some]) >= limit]

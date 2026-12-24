@@ -183,11 +183,12 @@
   }
 
   /* For every pair: how many baskets are expected to hold both. The products of a basket compete for its places, so
-     two of them meet a little less often than p_i p_j says. */
-  function expected({ x, y, count, room }) {
+     two of them meet a little less often than p_i p_j says. A basket with one product holds no pair and is left out. */
+  function expected({ x, y, sizes, count, room }) {
     const P = x.length;
     const E = new Float64Array(P * P);
     y.forEach((ys, s) => {
+      if (sizes[s] === 1) return;
       const p = x.map((xi) => (xi * ys) / (1 + xi * ys));
       const q = p.map((pi) => pi * (1 - pi));
       for (let i = 0; i < P; i++) {
@@ -229,7 +230,7 @@
 
   /* 1: friends, -1: rivals, 0: neither. `limit` is divided among all pairs, so that luck rarely passes. */
   function kind(k, E, limit) {
-    if (k > 2 * E) return logLuck(k, E) < limit ? 1 : 0;
+    if (k > 2 * E) return E > 0 && logLuck(k, E) < limit ? 1 : 0; // E = 0: the formula was cut off there
     if (k < E / 5) return logLuck(k, E) < limit ? -1 : 0;
     return 0;
   }

@@ -102,6 +102,18 @@ describe("counting and chance", () => {
     close(together, Array.from(apart[0], (value, at) => value + apart[1][at]), "E");
   });
 
+  test("a basket with one product holds no pair", () => {
+    const single = N.fromLists(Array.from({ length: 700 }, (_, b) => [b % 7]), 7);
+    const E = N.expected(N.fit(single));
+    E.forEach((value, at) => at % 8 && assert.equal(value, 0, `E[${at}]`));
+    /* Among larger baskets they keep their part in the margins and add nothing to any pair. */
+    const lists = Array.from({ length: 60 }, (_, b) => (b % 2 ? [b % 3] : [b % 4, 4 + (b % 3)]));
+    const model = N.fit(N.fromLists(lists, 7), null, 1e-12);
+    assert.deepEqual(model.sizes, [1, 2]);
+    const silent = { ...model, count: [0, model.count[1]] };
+    assert.deepEqual(N.expected(model), N.expected(silent));
+  });
+
   test("the colour of a pair: a logarithmic scale from 8 times less to 8 times more", () => {
     assert.equal(N.shade(20, 20), 0);
     assert.equal(N.shade(40, 20), 1 / 3);
@@ -121,6 +133,7 @@ describe("counting and chance", () => {
     assert.equal(N.kind(3, 20, limit), -1);
     assert.equal(N.kind(4, 20, limit), 0, "rivals need less than a fifth");
     assert.equal(N.kind(0, 5, limit), 0, "too few expected to tell");
+    assert.equal(N.kind(1, 0, limit), 0, "the formula is cut off at 0: that says nothing");
   });
 
   test("the limit of luck is divided by all 1,770 pairs", () => {

@@ -1,10 +1,12 @@
+from itertools import combinations
+
 import numpy as np
 import pytest
 from conftest import from_lists
 from scipy.stats import poisson
 
-from nevertogether.baskets import matrix, popular, sales
-from nevertogether.chance import Model, _off, expected, fit, luck, usual_lift
+from nevertogether.baskets import matrix, sales
+from nevertogether.chance import Model, _off, expected, fit, luck
 
 
 def random_table(seed, baskets, products):
@@ -83,9 +85,10 @@ def test_expected_is_the_sum_over_the_baskets():
     B = random_table(5, 30, 6)
     model = fit(B)
     E = expected(model, range(6))
+    assert 1 in np.diff(B.indptr)  # a basket with one product, which counts nothing
     by_hand = 0
     for size in np.diff(B.indptr):
-        if size:
+        if size > 1:
             P = model.table(np.arange(6))[:, list(model.sizes).index(size)]
             Q = P * (1 - P)
             by_hand += P[0] * P[1] - Q[0] * Q[1] / Q.sum()
@@ -95,10 +98,19 @@ def test_expected_is_the_sum_over_the_baskets():
 
 
 def test_baskets_with_one_product_hold_no_pair():
-    B = matrix(range(12), [0] * 6 + [1] * 4 + [2] * 2, (12, 3))
-    E = expected(fit(B), range(3))
-    assert np.all(E[np.triu_indices(3, 1)] >= 0)
-    assert E[np.triu_indices(3, 1)].sum() < 1.5  # 12 baskets, 3 pairs; without the places: 3.7
+    B = from_lists([[i % 7] for i in range(2000)], 7)
+    E = expected(fit(B), range(7))
+    assert np.all(E[np.triu_indices(7, 1)] == 0)
+
+
+@pytest.mark.parametrize("n, times", [(6, 10 / 9), (100, 1.0098)])
+def test_how_far_the_formula_is_off_for_a_small_catalogue(n, times):
+    # every pair of n products once: all sell alike, and by chance a basket holds a given pair
+    # with the probability 2 / (n (n - 1)). The formula says 1 + 1/n - 2/n^2 times that.
+    B = from_lists([list(pair) for pair in combinations(range(n), 2)], n)
+    truth = B.shape[0] * 2 / (n * (n - 1))
+    E = expected(fit(B), range(n))[np.triu_indices(n, 1)]
+    np.testing.assert_allclose(E, truth * times, rtol=1e-5)
 
 
 def test_weights_of_one_change_nothing():
@@ -117,16 +129,6 @@ def test_weights_of_zero_and_one_are_two_separate_fits():
         np.testing.assert_allclose(weighted, alone, rtol=1e-4)
 
 
-def test_usual_lift_by_hand():
-    # 4 baskets: product 0 in three, product 1 in two, both in two, product 2 in none
-    B = matrix([0, 0, 1, 1, 2], [0, 1, 0, 1, 0], (4, 3))
-    lift = usual_lift(B, popular(B, 3))
-    assert lift[0, 1] == pytest.approx(2 * 4 / (3 * 2))
-    assert lift[0, 2] == 0
-    # two products that were sold once, in the same of four baskets
-    assert usual_lift(from_lists([[0, 1], [2], [2], [2]], 3), [0, 1])[0, 1] == pytest.approx(4)
-
-
 def test_luck_is_the_poisson_tail():
     together = np.array([0, 3, 10, 30, 80])
     E = np.array([7.5, 9.0, 10.0, 12.0, 40.0])
@@ -142,17 +144,18 @@ def test_luck_never_becomes_zero():
 
 
 def test_the_expected_number_is_never_below_zero():
-    # Baskets with one place: 1 and 2 cannot meet, and the formula alone would give -1.
-    B = from_lists([[0]] * 90 + [[1]] * 5 + [[2]] * 5, 3)
-    E = expected(fit(B), np.arange(3))
-    assert E[1, 2] == 0 and E.min() >= 0
+    # Product 0 is in every basket, so one place is left: 2 and 3 cannot meet, and the formula
+    # alone would give a number below 0.
+    B = from_lists([[0, 1]] * 90 + [[0, 2]] * 5 + [[0, 3]] * 5, 4)
+    E = expected(fit(B), np.arange(4))
+    assert E[2, 3] == 0 and E.min() >= 0
 
 
 def test_a_size_where_every_basket_holds_everything_leaves_nothing_to_chance():
     # Four baskets where both products are as likely as not, three that hold both for certain.
-    model = Model(np.ones(2), np.array([1, 1e300]), np.array([1, 2]), np.array([4.0, 3.0]), None)
+    model = Model(np.ones(2), np.array([1, 1e300]), np.array([2, 3]), np.array([4.0, 3.0]), None)
     model.room = np.array([0.5, 0.0])
-    # 4 baskets with one of two products: 4 / 4, and less because they compete, 4 / 16 / (1 / 2)
+    # 4 baskets where each is as likely as not: 4 / 4, less for the competition 4 / 16 / (1 / 2)
     assert expected(model, [0, 1])[0, 1] == pytest.approx(4 / 4 - 4 / 16 / (1 / 2) + 3)
 
 

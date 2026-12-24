@@ -198,10 +198,25 @@ def test_a_small_difference_is_not_called():
 
 
 def test_baskets_with_places_for_one_pair_only():
-    # 97 baskets hold one product and cannot hold a pair. The other three all hold 0 and 1,
+    # 97 baskets hold one product and cannot hold a pair. The other five all hold 0 and 1,
     # although product 2 is by far the most sold.
-    B = from_lists([[0, 1]] * 3 + [[0]] * 7 + [[1]] * 7 + [[2]] * 83, 3)
-    assert kinds(judge(B, np.arange(3)))[0, 1] == "friends"
+    B = from_lists([[0, 1]] * 5 + [[0]] * 7 + [[1]] * 7 + [[2]] * 83, 3)
+    table = judge(B, np.arange(3))
+    assert 0 < table["expected"][0] < 1 and kinds(table)[0, 1] == "friends"
+
+
+def test_where_the_formula_is_cut_off_one_basket_makes_no_friends():
+    # Product 0 is in all baskets but one: the formula gives less than 0 for 2 and 3, so 0.
+    B = from_lists([[0, 1]] * 900 + [[0, 2]] * 50 + [[0, 3]] * 50 + [[2, 3]], 4)
+    table = judge(B, np.arange(4))
+    last = len(table["i"]) - 1  # the pair (2, 3)
+    assert (table["together"][last], table["expected"][last]) == (1, 0)
+    assert table["kind"][last] == "neither"
+
+
+def test_baskets_with_one_product_make_no_strangers():
+    B = from_lists([[i % 2] for i in range(2000)], 2)
+    assert list(judge(B, np.arange(2))["kind"]) == ["neither"]
 
 
 def test_exactly_twice_and_exactly_a_fifth_are_neither():

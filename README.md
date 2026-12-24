@@ -4,7 +4,7 @@ In 131,209 grocery orders, bananas and the bag of organic bananas were bought to
 chance it would have been 2,942 times.
 
 The usual tools for shopping baskets list what is often bought together. They cannot show a pair
-like this one, because nobody counts what is missing. This project looks for what is missing, and
+like this one, because they do not count what is missing. This project looks for what is missing, and
 asks why. There are two reasons:
 
 - **Rivals.** Whoever has one kind of bananas in the basket does not need the other.
@@ -159,8 +159,10 @@ twentieth.
 Shops found on one half of the baskets, the new baskets from the other half. Median (smallest to largest). Left out of the last column: 8 cuts where nothing can be mixed, as for a cut with own products on one side only.
 <!-- /results -->
 
-The two real cuts are clear. After them there is not much left that belongs to one side only, so the
-program refuses to go on.
+The two real cuts are clear: at least 25.9% of the judged products belong to one side only. In the
+refused cuts one side has fewer than 10 of them, or both sides together have at most 3.1%. A fourth,
+smaller shop is still possible: a more sensitive rule, with 5 instead of 10 own products and 5% instead
+of 15%, finds one in 2 of 10 runs.
 
 ### Why pairs stand out
 
@@ -217,9 +219,9 @@ All pairs in this table are the same fruit twice, also those that stand in two a
 knows neither the names nor the aisles.
 
 With the shops known, some rivals appear that nobody can see at first sight. Organic whole milk and
-organic 2% milk were bought together 19 times. By chance it would have been 83 times, which is not
-rare enough to be sure of anything. But both are mostly sold in the same shop, and with the shops known
-it would have been 106 times.
+organic 2% milk were bought together 19 times. By chance it would have been 83 times: that is rare, but
+not under a fifth. Both are mostly sold in the same shop, though, and with the shops known it would have
+been 106 times.
 
 ### The rules of my notebook
 

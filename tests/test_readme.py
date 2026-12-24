@@ -192,8 +192,20 @@ def what_never_meets():
     assert (shops_experiment.PARTS["10%"], shops_experiment.PARTS["5%"]) == (1 / 10, 1 / 20)
     yield ("With fewer orders it finds fewer shops: two from a tenth of the orders, one from a "
            "twentieth.",)
-    real = rows("cuts", setting="all", chosen=1, accepted=1)
-    yield "The {} real cuts are clear.", WORDS[len(real)]
+    cuts = rows("cuts", setting="halves", chosen=1)
+    own = {yes: [(r["own_0"] + r["own_1"]) / r["judged"] for r in cuts if r["accepted"] == yes
+                 and min(r["own_0"], r["own_1"]) >= shops.FEWEST_OWN] for yes in (0, 1)}
+    assert len(own[1]) == sum(r["accepted"] for r in cuts)
+    sensitive, changed = rows("shops", setting="sensitive"), shops_experiment.RULES["sensitive"]
+    assert {r["shops"] for r in sensitive} == {3, 4}
+    yield ("The {} real cuts are clear: at least {}% of the judged products belong to one side "
+           "only. In the refused cuts one side has fewer than {} of them, or both sides together "
+           "have at most {}%.", WORDS[len(rows("cuts", setting="all", chosen=1, accepted=1))],
+           f"{100 * min(own[1]):.1f}", shops.FEWEST_OWN, f"{100 * max(own[0]):.1f}")
+    yield ("a more sensitive rule, with {} instead of {} own products and {}% instead of {}%, finds "
+           "one in {} of {} runs.", changed["fewest"], shops.FEWEST_OWN, percent(changed["share"]),
+           percent(shops.OWN_SHARE), sum(r["shops"] == 4 for r in sensitive), len(sensitive))
+    yield ("A fourth, smaller shop is still possible:",)
     assert all(r["gone"] == 0 and r["still"] == r["rules"] > 0 for r in table("rules"))
     yield ("All rules stay rules inside their shop.",)
 
@@ -232,8 +244,8 @@ def the_rivals():
     assert milk["together"] > pairs.STRANGER * milk["expected"]
     assert milk["kind"] == "rivals" and milk in rows("named_pairs", list="new rivals")
     yield ("Organic whole milk and organic 2% milk were bought together {} times. By chance it "
-           "would have been {} times,".replace("2%", "{}%"), 2, milk["together"],
-           f"{milk['expected']:.0f}")
+           "would have been {} times: that is rare, but not under a fifth.".replace("2%", "{}%"),
+           2, milk["together"], f"{milk['expected']:.0f}")
     yield "with the shops known it would have been {} times.", f"{milk['with_shops']:.0f}"
 
 

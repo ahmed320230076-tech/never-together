@@ -1,9 +1,12 @@
 import csv
+import os
 from types import SimpleNamespace
 
 import numpy as np
+import pytest
 from conftest import from_lists, shops_from_labels
 
+from nevertogether import report
 from nevertogether.baskets import Baskets, popular
 from nevertogether.pairs import judge
 from nevertogether.report import (
@@ -229,6 +232,64 @@ def test_shop_lines(two_shops):
     out = shop_lines(data_of(B), shops)
     assert "99% of the baskets, no products of its own." in out[2]
     assert "Shop B: 1% of the baskets" in out[3]
+
+
+def test_baskets_too_small_to_look_for_shops():
+    B = from_lists([[0, 1]] * 150 + [[2]] * 150, 3)
+    assert shop_lines(data_of(B), find_shops(B)) == [
+        "No shops were looked for: the baskets hold fewer than 3 products on average."
+    ]
+
+
+def test_no_basket_holds_two_products():
+    B = from_lists([[i % 2] for i in range(2000)], 2)
+    lines = pair_lines(data_of(B), OneShop, judge(B, np.arange(2)), 1000, 3)
+    assert lines[1:] == ["Warning: no pair can be judged: no basket holds two products."]
+
+
+def test_the_notes_of_the_files_follow_the_size():
+    data = Baskets(from_lists([[0]], 1), ["p"], [1], ("one line", "another"))
+    assert size_lines(data) == ["1 basket, 1 product.", "one line", "another"]
+
+
+def names_of(folder):
+    return sorted(path.name for path in folder.iterdir())
+
+
+def test_out_takes_the_place_of_the_old_file_only_when_complete(tmp_path, monkeypatch):
+    path = tmp_path / "pairs.csv"
+    table = table_with(("rivals", 0, 1, 1, 2, 3), ("rivals", 1, 0, 4, 5, 6))
+    path.write_text("old\n", encoding="utf-8")
+    seen = []
+
+    def stop(data, table_, n):
+        seen.append((path.read_text(encoding="utf-8"), len(names_of(tmp_path))))
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(report, "_row", stop)
+    with pytest.raises(KeyboardInterrupt):
+        save_csv(path, DATA, table)
+    assert seen == [("old\n", 2)]  # while it is written: the old file, and the new one beside it
+    assert names_of(tmp_path) == ["pairs.csv"] and path.read_text(encoding="utf-8") == "old\n"
+    with pytest.raises(KeyboardInterrupt):
+        save_csv(tmp_path / "new.csv", DATA, table)
+    assert names_of(tmp_path) == ["pairs.csv"]
+    monkeypatch.undo()
+    assert save_csv(path, DATA, table) == 2
+    assert names_of(tmp_path) == ["pairs.csv"] and path.read_text(encoding="utf-8") != "old\n"
+
+
+def test_a_file_of_someone_else_beside_out_is_left_alone(tmp_path):
+    path = tmp_path / "pairs.csv"
+    other = tmp_path / f"pairs.csv.{os.getpid()}.part"
+    other.write_text("not mine\n", encoding="utf-8")
+    with pytest.raises(FileExistsError):
+        save_csv(path, DATA, table_of(["rivals"]))
+    assert other.read_text(encoding="utf-8") == "not mine\n" and not path.exists()
+
+
+def test_out_may_be_a_device():
+    assert save_csv(os.devnull, DATA, table_of(["rivals"])) == 1
 
 
 def test_csv_has_the_judged_pairs_only(tmp_path):

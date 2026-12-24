@@ -4,11 +4,14 @@ import subprocess
 import sys
 from functools import partial
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from nevertogether import cli
+from nevertogether import cli, report
 from nevertogether.market import market
+
+SRC = str(Path(__file__).parents[1] / "src")
 
 
 @pytest.fixture(scope="module")
@@ -136,7 +139,7 @@ def program(*args):
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,
         text=True,
-        env={**os.environ, "PYTHONPATH": str(Path(__file__).parents[1] / "src")},
+        env={**os.environ, "PYTHONPATH": SRC},
     )
 
 
@@ -178,3 +181,108 @@ def test_the_limits_of_top_and_the_defaults(capsys, files):
     parser = cli._file_parser()
     args, words = parser.parse_args(["x", "--basket", "a", "--product", "b"]), parser.format_help()
     assert re.findall(r"\(default\s+(\d+)\)", words) == [str(args.top), str(args.show)]
+
+
+def test_the_columns_of_the_names_are_told_once(capsys, files):
+    _, out, _ = run(capsys, *columns(files), "--names", files[1])
+    lines = out.splitlines()
+    assert lines[1] == f"Names from '{files[1]}': ids from the column 'id', names from 'name'."
+    assert out.count("Names from") == 1 and "Warning" not in out
+    assert "Names from" not in run(capsys, *columns(files))[1]
+
+
+def test_one_product_in_every_basket(capsys, tmp_path):
+    path = tmp_path / "single.csv"
+    path.write_text("o,p\n" + "".join(f"{b},{b % 2}\n" for b in range(2000)), encoding="utf-8")
+    code, out, _ = run(capsys, path, "--basket", "o", "--product", "p")
+    assert code == 0 and "Rivals" not in out
+    assert "No shops were looked for" in out and "no basket holds two products" in out
+
+
+def raw_output(args, **more):
+    """(exit code, stdout, stderr) as bytes, in a process that nothing tells to use UTF-8."""
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in ("PYTHONIOENCODING", "PYTHONUTF8")
+    }
+    env |= {"PYTHONPATH": SRC, "PYTHONUTF8": "0", "LC_ALL": "C", "PYTHONCOERCECLOCALE": "0"}
+    done = subprocess.run(
+        [sys.executable, "-B", "-m", "nevertogether", *map(str, args)],
+        capture_output=True,
+        env=env | more,
+        timeout=60,
+    )
+    return done.returncode, done.stdout, done.stderr
+
+
+def foreign_names(folder):
+    """Two pairs of friends whose names no single code page of Windows can write."""
+    baskets = folder / "baskets.csv"
+    lines = [f"{b},{p}" for b in range(100) for p in ((0, 1) if b < 40 else (2, 3))]
+    baskets.write_text("o,p\n" + "\n".join(lines) + "\n", encoding="utf-8")
+    names = folder / "names.csv"
+    names.write_text("id,name\n0,ミルク\n1,Müsli\n2,Łosoś\n3,tea\n", encoding="utf-8")
+    return [baskets, "--basket", "o", "--product", "p", "--names", names]
+
+
+def test_a_pipe_gets_utf_8(tmp_path):
+    code, out, err = raw_output(foreign_names(tmp_path))
+    assert code == 0 and not err
+    assert all(name in out.decode("utf-8") for name in ("ミルク", "Müsli", "Łosoś"))
+    # an error that names a column of the file (not an argument: those arrive as the locale says)
+    other = tmp_path / "other.csv"
+    other.write_text("注文,p\n1,a\n", encoding="utf-8")
+    code, out, err = raw_output([other, "--basket", "o", "--product", "p"])
+    assert code == 2 and "注文" in err.decode("utf-8")
+
+
+def test_an_encoding_that_the_user_asks_for_is_kept(tmp_path):
+    code, out, err = raw_output(foreign_names(tmp_path), PYTHONIOENCODING="latin-1")
+    assert code == 0 and not err
+    assert "Müsli".encode("latin-1") in out and b"???" in out
+
+
+def test_a_console_keeps_its_encoding(monkeypatch):
+    monkeypatch.delenv("PYTHONIOENCODING", raising=False)
+
+    def asked_of(terminal):
+        asked = []
+        stream = SimpleNamespace(isatty=lambda: terminal, reconfigure=lambda **k: asked.append(k))
+        cli._prepare(stream)
+        return asked
+
+    assert asked_of(True) == [{"errors": "replace"}]
+    assert asked_of(False) == [{"encoding": "utf-8", "errors": "replace"}]
+
+
+def test_ctrl_c(files):
+    # a real process and a real signal, raised while the shops are looked for
+    program_text = (
+        "import signal, sys\n"
+        "from nevertogether import cli, report\n"
+        "cli.find_shops = lambda B: signal.raise_signal(signal.SIGINT)\n"
+        "sys.exit(cli.main(sys.argv[1:]))\n"
+    )
+    done = subprocess.run(
+        [sys.executable, "-B", "-c", program_text, *map(str, columns(files))],
+        capture_output=True,
+        text=True,
+        env={**os.environ, "PYTHONPATH": SRC},
+        timeout=60,
+    )
+    assert (done.returncode, done.stderr) == (130, "Stopped.\n")
+
+
+def test_ctrl_c_while_out_is_written(capsys, files, tmp_path, monkeypatch):
+    def stop(*args):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(report, "_row", stop)
+    code, out, err = run(capsys, *columns(files), "--out", tmp_path / "pairs.csv")
+    assert (code, err) == (130, "Stopped.\n") and "Written:" not in out
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_the_help_of_out_names_the_encoding():
+    assert "(UTF-8)" in cli._file_parser().format_help()

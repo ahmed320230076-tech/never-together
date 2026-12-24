@@ -42,7 +42,7 @@ def _file_parser():
     add("--names", metavar="products.csv", help="CSV file with a column of ids and one of names")
     add("--top", type=int, default=1000, help="judge pairs of the most sold (default 1000)")
     add("--show", type=int, default=10, help="pairs shown in each list (default 10)")
-    add("--out", metavar="pairs.csv", help="write all pairs that are not 'neither'")
+    add("--out", metavar="pairs.csv", help="write all pairs that are not 'neither' (UTF-8)")
     return parser
 
 
@@ -117,10 +117,18 @@ def _run_demo(args):
     print("\n".join(truth_lines(data, truth, shops, table)))
 
 
+def _prepare(stream):
+    """A file or a pipe gets UTF-8; a console keeps its letters, with "?" for those it lacks."""
+    if not stream.isatty() and not os.environ.get("PYTHONIOENCODING"):
+        stream.reconfigure(encoding="utf-8", errors="replace")
+    else:
+        stream.reconfigure(errors="replace")
+
+
 def main(argv=None):
     argv = sys.argv[1:] if argv is None else list(argv)
-    for stream in (sys.stdout, sys.stderr):  # a name may hold letters the console lacks
-        stream.reconfigure(errors="replace")
+    for stream in (sys.stdout, sys.stderr):
+        _prepare(stream)
     try:
         if argv[:1] == ["demo"]:
             _run_demo(_demo_parser().parse_args(argv[1:]))
@@ -133,6 +141,9 @@ def main(argv=None):
     except MemoryError:
         print("nevertogether: not enough memory: use a smaller --top", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:  # Ctrl+C
+        print("Stopped.", file=sys.stderr)
+        return 130
     except OSError:
         # Whoever reads the output has left, for example "| head". What is still to be written
         # goes nowhere, else Python complains again at the end.

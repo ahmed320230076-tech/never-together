@@ -1,6 +1,8 @@
 """The results as plain text, and the table of pairs as a CSV file."""
 
 import csv
+import os
+from contextlib import contextmanager, suppress
 
 import numpy as np
 
@@ -208,23 +210,49 @@ def truth_lines(data, truth, shops, table):
     ]
 
 
+@contextmanager
+def _replacing(path):
+    """A file to write that takes the place of `path` only when it has been written completely.
+
+    It is written beside it and then renamed; after an error or Ctrl+C it is removed, and what was
+    at `path` before is still there.
+    """
+    if os.path.exists(path) and not os.path.isfile(path):  # a device such as NUL: nothing to rename
+        with open(path, "w", newline="", encoding="utf-8") as file:
+            yield file
+        return
+    target = os.path.realpath(path)  # through a link, not over it
+    part = f"{target}.{os.getpid()}.part"
+    file = open(part, "x", newline="", encoding="utf-8")  # "x": never over another file
+    try:
+        with file:
+            yield file
+        os.replace(part, target)
+    except BaseException:  # KeyboardInterrupt, too
+        with suppress(OSError):
+            os.remove(part)
+        raise
+
+
+def _row(data, table, n):
+    return [
+        data.products[table["i"][n]],
+        data.products[table["j"][n]],
+        table["together"][n],
+        f"{table['expected'][n]:.6g}",
+        f"{table['with_shops'][n]:.6g}",
+        table["first_sight"][n],
+        table["kind"][n],
+    ]
+
+
 def save_csv(path, data, table):
     """One line for every pair that is not "neither"."""
-    with open(path, "w", newline="", encoding="utf-8") as file:
+    with _replacing(path) as file:
         writer = csv.writer(file, lineterminator="\n")
         header = ["product_a", "product_b", "together", "expected", "with_shops"]
         writer.writerow([*header, "first_sight", "kind"])
         rows = np.flatnonzero(table["kind"] != "neither")
         for n in rows:
-            writer.writerow(
-                [
-                    data.products[table["i"][n]],
-                    data.products[table["j"][n]],
-                    table["together"][n],
-                    f"{table['expected'][n]:.6g}",
-                    f"{table['with_shops'][n]:.6g}",
-                    table["first_sight"][n],
-                    table["kind"][n],
-                ]
-            )
+            writer.writerow(_row(data, table, n))
     return len(rows)

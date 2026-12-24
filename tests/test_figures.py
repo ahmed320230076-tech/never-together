@@ -167,9 +167,8 @@ def test_markets_takes_the_best_other_method_at_5000_baskets(folder):
         "one": [0.50, 0.60, 0.60, 0.50],
     }
     assert title(figure) == (
-        "Told nothing, never-together is clearly ahead of the best other method (by over 2 "
-        "points) in 1 of 4 made-up markets, about equal in 1, behind in middle; in 1 no method "
-        "finds the shops"
+        "Told nothing, never-together is over 2 points ahead of the best other method in 1 of 4 "
+        "made-up markets, about equal in 1, behind in middle; in 1 no method finds the shops"
     )
     words = texts(figure)
     assert [t for t in words if t in ("middle", "2 shops", "10% own", "no tastes")] == [

@@ -336,9 +336,8 @@ def market_counts(rows):
 def market_title(rows):
     """Where we win, where it is a tie and where we lose."""
     ahead, equal, behind, none = market_counts(rows)
-    text = "Told nothing, never-together is clearly ahead of the best other method (by over "
-    text += f"{100 * CLEAR:g} points) in {len(ahead)} of {len(rows)} made-up markets, about equal "
-    text += f"in {len(equal)}"
+    text = f"Told nothing, never-together is over {100 * CLEAR:g} points ahead of the best other "
+    text += f"method in {len(ahead)} of {len(rows)} made-up markets, about equal in {len(equal)}"
     if behind:
         names = ", ".join(behind) if len(behind) <= 2 else f"{len(behind)} others"
         text += f", behind in {names}"

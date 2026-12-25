@@ -15,13 +15,16 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+import common
 import figures
 import notebook
+import opponents
 import planted
 import report
 import run
 import shops as shops_experiment
-from nevertogether import cli, pairs, shops
+from nevertogether import chance, cli, pairs, shops
+from nevertogether.baskets import matrix
 from report import CLEAR
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -90,7 +93,7 @@ def markets(setting, finder="both"):
 def product_names():
     """All names of products in results/: the terms of the data allow results, not the list."""
     names = {r[key] for file, *keys in (("named_pairs", "product_1", "product_2"),
-                                        ("own_products", "product"))
+                                        ("own_products", "product"), ("hidden", "product"))
              for r in table(file) for key in keys}  # fmt: skip
     return names | {name for r in table("rules_named") for side in ("left", "right")
                     for name in r[side].split(" + ")}  # fmt: skip
@@ -112,20 +115,22 @@ def opening():
     assert apart["together"] == 1 and apart["with_shops"] < 1
     yield ("Bananas and packaged grape tomatoes were bought together once, and by chance it would "
            "have been {} times.", f"{apart['expected']:.0f}")
+    yield ("for all pairs of the {} best-selling products (of {}).", f"{common.TOP:,}", PRODUCTS)
     shares = sorted(report.column(rows("shop_sizes", setting="all"), "share"), reverse=True)
-    halves = rows("shops", setting="halves")
-    assert {r["shops"] for r in halves} == {len(shares)}
+    assert {r["shops"] for r in rows("shops", setting="halves")} == {len(shares)}
     yield ("**There are {} hidden shops.** They have {}%, {}% and {}% of the orders.",
            WORDS[len(shares)], *map(percent, shares))
-    yield ("Of every {} orders of the other half that could mix products of two shops, {} do. By "
-           "chance it would be {}.", f"{1000:,}", per_thousand(halves, "mixed"),
-           per_thousand(halves, "mixed_by_chance"))
+    first, second, third = held("Banana")
+    yield ("they are in {}% of the orders of the first shop, in {}% of the second and in {}% of "
+           "the third.", percent(first), percent(second), f"{100 * third:.1f}")
     assert (pairs.FRIEND, pairs.STRANGER, pairs.MOSTLY) == (2, 1 / 5, 1 / 2)
     apart = of_figure(figures.STRANGERS)
-    yield ("{} pairs of products are together less than a fifth as often as by chance. For {}% of "
-           "them the shops explain more than half of the gap.",
+    yield ("{} pairs are together less than a fifth as often as by chance. For {}% of them the "
+           "shops explain more than half of the gap.",
            f"{median(group('strangers at first sight'), 'pairs'):,.0f}",
            percent(apart["strangers: different shops"]))
+    assert {r["kind"] for r in rows("named_pairs", list="never")[:6]} == {"rivals"}
+    yield "Of all the baskets that are missing, the shops explain {}%.", missing_explained()
     close = of_figure(figures.FRIENDS)
     yield ("{} pairs look like friends: together more than twice as often as by chance. For {}% of "
            "them the shops explain more than half of it.",
@@ -133,13 +138,14 @@ def opening():
            percent(close["friends: same shop"]))
     assert pair("Organic Strawberries", "Strawberries")["same_aisle"] == 1
     aisle, similar = in_one_aisle("rivals")
-    yield ("{} pairs avoid each other inside their shop, too, and {}% of them stand in one aisle, "
-           "for example organic and other strawberries. For random pairs with the same expected "
-           "number it is {}%.",
+    yield ("With the shops known, {} pairs avoid each other inside a shop. {}% of them stand in "
+           "one aisle, for example organic and other strawberries. For random pairs with the same "
+           "expected number it is {}%.",
            f"{median(group('rivals'), 'pairs'):.0f}", aisle, similar)
-    usual = rows("chance", data="shuffled", way="usual")
+    usual, fair = (percent(np.median(report.shares(
+        rows("chance", data="shuffled", way=way), "above", "pairs"))) for way in ("usual", "fair"))
     yield ("The usual measure, the lift, still said \"more often than by chance\" for {}% of all "
-           "pairs.", percent(np.median(report.shares(usual, "above", "pairs"))))
+           "pairs. This program says it for {}%.", usual, fair)
     assert planted.MIDDLE["own"] == 1 / 2
     yield ("In {} of {} made-up supermarkets with one, two, three or five shops the program found "
            "the right number. These were clear cases: half of the products were sold in one shop "
@@ -154,15 +160,31 @@ def how_it_works():
     yield ("It tries up to {} such pairs and {} random splits.", WORDS[take],
            WORDS[shops.RANDOM_STARTS])
     yield ("A cut counts only if both sides have at least {} *own products*, which means that {}% "
-           "of their sales are on this side, and if these are at least {}% of all products that "
-           "sell enough to be judged.", shops.FEWEST_OWN,
+           "of their sales are on this side of the cut, and if these are at least {}% of all "
+           "products that sell enough to be judged.", shops.FEWEST_OWN,
            percent(shops.own_products.__defaults__[0]), percent(shops.OWN_SHARE))
-    yield ("the chance to see even one false pair among all of them is kept at about {}%.",
+    yield "The {} best-selling products are used for this.", f"{shops.MOST_PRODUCTS:,}"
+    yield ("the chance to see even one false one among all pairs is kept at about {}%.",
            percent(pairs.RISK))
 
 
 FRUIT = ("banana", "strawberr", "avocado", "lemon", "raspberr", "clementine")
 CLEAR_MARKETS = ("middle", "1 shop", "2 shops", "5 shops")
+PRODUCTS = "39,123"  # so many the command counts in the real orders; results/ do not hold it
+
+
+def held(product):
+    """[share of the orders with this hidden product] for each shop, the largest shop first."""
+    here = rows("hidden", product=product)
+    assert [r["shop"] for r in here] == list(range(here[0]["shops"])) == [0, 1, 2]
+    return [r["held"] / r["baskets"] for r in here]
+
+
+def missing_explained():
+    """In %: of the baskets that strangers at first sight miss, those that the shops explain."""
+    return percent(np.median([
+        (r["expected"] - r["with_shops"]) / (r["expected"] - r["together"])
+        for r in group("strangers at first sight")]))  # fmt: skip
 
 
 def same_fruit(row):
@@ -187,6 +209,38 @@ def what_never_meets():
            f"{100 * max(abs(r - 1) for r in ratios):.1f}")
     fair = rows("chance", data="shuffled", way="fair")
     yield "(Why {}% and not {}%?", percent(np.median(report.shares(fair, "above", "pairs"))), 50
+    yield from new_orders_and_hidden_products()
+    yield from cuts_and_less_data()
+    assert all(r["gone"] == 0 and r["still"] == r["rules"] > 0 for r in table("rules"))
+    yield ("All rules stay rules inside their shop.",)
+
+
+def new_orders_and_hidden_products():
+    halves = rows("shops", setting="halves")
+    yield ("Of every {} orders of the other half that could mix own products of two shops, {} do. "
+           "By chance it would be {}.", f"{1000:,}", per_thousand(halves, "mixed"),
+           per_thousand(halves, "mixed_by_chance"))
+    facts = sorted(table("shop_facts"), key=lambda r: -r["baskets"])
+    assert [r["shop"] for r in facts] == [0, 1, 2]
+    large, second, small = (f"{r['median_products']:.0f}" for r in facts)
+    yield ("Only {} products are sold there and nowhere else, and its orders are small: typically "
+           "{} products, against {} and {} in the other shops.", facts[2]["own"], small, large,
+           second)
+    tried = {r["product"] for r in table("hidden")}
+    rare = [name for name in tried if held(name)[2] < shops_experiment.RARE]
+    assert not any(min(held(name)[:2]) < shops_experiment.RARE for name in tried)
+    yield ("But {} of the {} best-sellers that I hid are in under {}% of its orders, and the "
+           "program could not know that.", len(rare), len(tried),
+           f"{100 * shops_experiment.RARE:g}")
+    assert held("Bag of Organic Bananas")[2] > 0.1 and held("Banana")[2] < 0.005
+    judged = {r["aisle"] for r in table("aisles") if r["judged"]}
+    first, second = ({r["aisle"] for r in rows("aisles", shop=k) if r["own"]} for k in (0, 1))
+    yield ("But both have products of their own in {} of the {} aisles.",
+           len(judged & first & second), len(judged))
+    assert {r["shops"] for r in rows("null", setting="one shop, strong tastes")} == {1}
+
+
+def cuts_and_less_data():
     assert {r["shops"] for r in rows("shops", setting="10%")} == {2}
     assert {r["shops"] for r in rows("shops", setting="5%")} == {1}
     assert (shops_experiment.PARTS["10%"], shops_experiment.PARTS["5%"]) == (1 / 10, 1 / 20)
@@ -196,19 +250,31 @@ def what_never_meets():
     own = {yes: [(r["own_0"] + r["own_1"]) / r["judged"] for r in cuts if r["accepted"] == yes
                  and min(r["own_0"], r["own_1"]) >= shops.FEWEST_OWN] for yes in (0, 1)}
     assert len(own[1]) == sum(r["accepted"] for r in cuts)
-    sensitive, changed = rows("shops", setting="sensitive"), shops_experiment.RULES["sensitive"]
-    assert {r["shops"] for r in sensitive} == {3, 4}
     yield ("The {} real cuts are clear: at least {}% of the judged products belong to one side "
            "only. In the refused cuts one side has fewer than {} of them, or both sides together "
            "have at most {}%.", WORDS[len(rows("cuts", setting="all", chosen=1, accepted=1))],
            f"{100 * min(own[1]):.1f}", shops.FEWEST_OWN, f"{100 * max(own[0]):.1f}")
-    yield ("a more sensitive rule, with {} instead of {} own products and {}% instead of {}%, "
-           "finds one in {} of {} runs.", changed["fewest"], shops.FEWEST_OWN,
-           percent(changed["share"]), percent(shops.OWN_SHARE),
-           sum(r["shops"] == 4 for r in sensitive), len(sensitive))
-    yield ("A fourth, smaller shop is still possible:",)
-    assert all(r["gone"] == 0 and r["still"] == r["rules"] > 0 for r in table("rules"))
-    yield ("All rules stay rules inside their shop.",)
+    refused, forced = (
+        [r["mixed"] / r["mixed_by_chance"] for r in found if r["mixed_by_chance"]]
+        for found in (rows("cuts", setting="halves", chosen=1, accepted=0),
+                      rows("cuts", setting="shuffled", chosen=1, path="")))  # fmt: skip
+    assert max(refused) < min(forced) / 2
+    yield ("A cut that is forced on shuffled baskets is worthless: it mixes {}% of what chance "
+           "gives.", percent(np.median(forced)))
+    sensitive, changed = rows("shops", setting="sensitive"), shops_experiment.RULES["sensitive"]
+    four = [r["direction"] for r in sensitive if r["shops"] == 4]
+    assert {r["shops"] for r in sensitive} == {3, 4}
+    parts = [rows("shop_sizes", setting="sensitive", direction=d) for d in four]
+    ((larger, smaller),) = {tuple(percent(r["share"]) for r in part[1:3]) for part in parts}
+    (whole,) = (r["share"] for r in rows("shop_sizes", setting="all", shop=1))
+    assert all(abs(part[1]["share"] + part[2]["share"] - whole) < 0.02 for part in parts)
+    yield ("With a more sensitive rule ({} instead of {} own products, {}% instead of {}%) Shop B "
+           "falls into two parts in {} of {} runs. Both times they have {}% and {}% of all orders, "
+           "so there may be two shops in it. But neither has more than {} products of its own.",
+           changed["fewest"], shops.FEWEST_OWN, percent(changed["share"]),
+           percent(shops.OWN_SHARE), len(four), len(sensitive), larger, smaller,
+           max(r["own"] for part in parts for r in part[1:3]))
+    assert len(four) == 2  # "both times"
 
 
 def why_pairs_stand_out():
@@ -218,14 +284,16 @@ def why_pairs_stand_out():
            "different shops]", *(percent(share) for part in parts for share in part.values()))
     apart, close = (median(group(f"{side} at first sight"), "explained")
                     for side in ("strangers", "friends"))
-    yield ("the shops explain {}% of the gap of a typical one. For a typical friend it is {}%.",
-           percent(apart), percent(close))
+    yield ("the shops explain {}% of the gap of a typical one. The largest gaps are rivals, so of "
+           "all missing baskets the shops explain less, {}%.", percent(apart), missing_explained())
+    yield "For a typical friend it is {}%.", percent(close)
     between = group("friends: partly shops")
     assert of_figure(figures.FRIENDS)["friends: partly shops"] > 1 / 2
     yield ("A typical one of them is together {} times as often as chance says, and still {} times "
-           "with the shops known.", f"{median(between, 'ratio'):.1f}",
-           f"{median(between, 'ratio_with_shops'):.1f}")
-    yield "but the shops explain only {}% of it.", percent(median(between, "explained"))
+           "with the shops known. That is right at my limit: {}% of them are still above it",
+           f"{median(between, 'ratio'):.1f}", f"{median(between, 'ratio_with_shops'):.1f}",
+           percent(median(between, "over")))
+    yield "but the shops explain only {}%.", percent(median(between, "explained"))
     without = rows("null", setting="three shops, no tastes")
     assert {r["true_shops"] for r in without} == {3}
     yield ("In made-up markets with three shops, where nothing else brings products together, the "
@@ -271,6 +339,9 @@ def made_up_markets():
     assert planted.SETTINGS["small third shop"]["shops"] == (0.6, 0.3, 0.1)
     yield ("A third shop with a tenth of the baskets is missed in {} of {}.",
            fewer["small third shop"], planted.SEEDS)
+    assert planted.SETTINGS["5,000 baskets"] == {"baskets": 5000}
+    yield ("With {} baskets instead of {} a shop is missed in {} of {}.", f"{5000:,}",
+           f"{planted.MIDDLE['baskets']:,}", fewer["5,000 baskets"], planted.SEEDS)
     strong = markets("strong tastes")
     yield ("there it found too few shops in {} of {} markets, and too many in {}.",
            fewer["strong tastes"], len(strong), sum(r["shops"] > r["true_shops"] for r in strong))
@@ -280,17 +351,31 @@ def made_up_markets():
 
 def other_methods():
     found = figures.market_rows(RESULTS)
-    clear = {s: (ours, best) for s, ours, best, one in found if max(ours, best) - one >= CLEAR}
-    assert all(ours > best for ours, best in clear.values())
+    ahead, equal, behind, none = figures.market_counts(found)
+    assert not behind and len(ahead) + len(equal) + none == len(found)
     assert set(planted.SETTINGS) - {"1 shop", "5,000 baskets"} == {row[0] for row in found}
+    counts = [WORDS[n] for n in (len(found), len(ahead), len(equal), none)]
     yield ("![Baskets placed in the right shop in {} kinds of made-up markets: never-together is "
-           "ahead of the best other method in {}, and in {} no method finds the shops]",
-           *(WORDS[n] for n in (len(found), len(clear), len(found) - len(clear))))
-    assert all(ours - best < 0.02 and best > 0.9
-               for ours, best in (clear["2 shops"], clear["no tastes"]))
-    many, strong = ([percent(share) for share in clear[s]] for s in ("5 shops", "strong tastes"))
-    yield ("With five shops or strong tastes the gap is large: {}% against {}%, and {}% against "
-           "{}%.", *many, *strong)
+           "over two points ahead of the best other method in {}, about equal in {}, and in {} no "
+           "method finds the shops]", *counts)
+    assert CLEAR == 2 / 100
+    shown = {s: [percent(share) for share in (ours, best)] for s, ours, best, _ in found}
+    hard = ("5 shops", "30% own", "strong tastes")
+    lead = {s: ours - best for s, ours, best, _ in found}
+    assert set(hard) <= set(ahead) and min(lead[s] for s in hard) > 0.1
+    assert max(lead[s] for s in lead if s not in hard) < 0.04
+    yield ("The gap is large where the shops are hard to find: with five shops ({}% against {}%), "
+           "when only {}% of the products belong to one shop ({}% against {}%) and with strong "
+           "tastes ({}% against {}%).", *shown[hard[0]], 30, *shown[hard[1]], *shown[hard[2]])
+    assert all(ours >= best for _, ours, best, _ in found)  # "never behind"
+    yield "These markets have only {} each.", f"{opponents.BASKETS:,}"
+    ours = {s: rows("opponents", setting=s, method="never-together") for s in shown}
+    exact = {s: sum(r["right_number"] for r in ours[s]) for s in shown}
+    assert not any(r["shops"] > r["true_shops"] for s in ("middle", "5 shops") for r in ours[s])
+    assert {r["true_shops"] for r in ours["middle"]} == {3}
+    yield ("In the middle setting the program finds all three shops in {} of {} markets, and with "
+           "five shops it finds all in {} of {}.", exact["middle"], len(ours["middle"]),
+           exact["5 shops"], len(ours["5 shops"]))
 
 
 def nothing_to_find():
@@ -312,8 +397,11 @@ def use_and_data():
     python = re.search(r'requires-python = ">=([\d.]+)"', source("pyproject.toml"))[1]
     yield "Python {} or newer.", python
     (every,) = rows("shops", setting="all")
+    yield ("The command judges all pairs of the {} best-selling products",
+           f"{cli._file_parser().get_default('top'):,}")
     yield ("The {} orders take about {} seconds on a laptop with {} GB of memory.",
            f"{every['baskets']:,}", f"{median(table('command'), 'seconds'):.0f}", 8)
+    yield "and run (about {} hours)", f"{sum(e['seconds'] for e in SETUP.values()) / 3600:.0f}"
     yield "and the names of {} products.", len(product_names())
     yield "runs it on the first {} orders.", f"{notebook.ORDERS:,}"
     counted = table("notebook")
@@ -328,6 +416,9 @@ def learned_and_limits():
     (high,) = {percent(sum(report.column(here, "plain")) / sum(report.column(here, "together")) - 1)
                for here in classes}
     yield "My first formula was about {}% too high.", high
+    (small,) = rows("shop_facts", shop=2)
+    yield ("The third shop looked doubtful: few orders, small baskets, {} products of its own.",
+           WORDS[small["own"]])
     strong = markets("strong tastes")
     yield ("In {} of {} made-up markets with strong tastes the program found too many shops",
            sum(r["shops"] > r["true_shops"] for r in strong), len(strong))
@@ -335,6 +426,17 @@ def learned_and_limits():
     assert mix["kind"] == "rivals"
     yield ("Organic baby spinach and a trail mix are rivals for the program ({} times together, {} "
            "expected)", mix["together"], f"{mix['with_shops']:.0f}")
+    few, many = 6, 100
+    yield ("the expected numbers are too high: by {}% for {} products in baskets of two, by {}% "
+           "for {} products.", percent(too_high(few)), few, percent(too_high(many)), many)
+
+
+def too_high(products):
+    """All pairs of so many products, each in one basket: by which share the formula is off."""
+    first, second = np.triu_indices(products, 1)
+    baskets = np.repeat(np.arange(len(first)), 2)
+    B = matrix(baskets, np.column_stack([first, second]).ravel(), (len(first), products))
+    return chance.expected(chance.fit(B), [0, 1])[0, 1] - 1
 
 
 CLAIMS = (
@@ -354,7 +456,7 @@ CLAIMS = (
 UNCHECKED = {
     "The Instacart Online Grocery Shopping Dataset 2017": "the name of the data",
     "/ (1 + x<sub>i</sub> y<sub>b</sub>)": "the formula; test_chance.py checks it",
-    "Three things make the shops hard to find.": "a word; the three follow, each with its numbers",
+    "Four things make the shops hard to find.": "a word; the four follow, each with its numbers",
 }
 
 

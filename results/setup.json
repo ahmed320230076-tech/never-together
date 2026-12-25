@@ -3,26 +3,26 @@
   "cores": 8,
   "nevertogether": "0.1.0",
   "numpy": "2.5.5",
-  "processes": 1,
+  "processes": 2,
   "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
   "python": "3.13.1",
   "quick": false,
   "scikit-learn": "1.10.0",
   "scipy": "1.18.1",
-  "seconds": 519.8,
+  "seconds": 152.1,
   "system": "Windows"
  },
  "friends": {
   "cores": 8,
   "nevertogether": "0.1.0",
   "numpy": "2.5.5",
-  "processes": 1,
+  "processes": 2,
   "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
   "python": "3.13.1",
   "quick": false,
   "scikit-learn": "1.10.0",
   "scipy": "1.18.1",
-  "seconds": 214.5,
+  "seconds": 78.3,
   "system": "Windows"
  },
  "notebook": {
@@ -35,20 +35,20 @@
   "quick": false,
   "scikit-learn": "1.10.0",
   "scipy": "1.18.1",
-  "seconds": 1.1,
+  "seconds": 0.3,
   "system": "Windows"
  },
  "null": {
   "cores": 8,
   "nevertogether": "0.1.0",
   "numpy": "2.5.5",
-  "processes": 3,
+  "processes": 4,
   "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
   "python": "3.13.1",
   "quick": false,
   "scikit-learn": "1.10.0",
   "scipy": "1.18.1",
-  "seconds": 515.1,
+  "seconds": 319.9,
   "system": "Windows"
  },
  "opponents": {
@@ -61,20 +61,20 @@
   "quick": false,
   "scikit-learn": "1.10.0",
   "scipy": "1.18.1",
-  "seconds": 3699.5,
+  "seconds": 7196.9,
   "system": "Windows"
  },
  "planted": {
   "cores": 8,
   "nevertogether": "0.1.0",
   "numpy": "2.5.5",
-  "processes": 2,
+  "processes": 4,
   "processor": "Intel64 Family 6 Model 140 Stepping 1, GenuineIntel",
   "python": "3.13.1",
   "quick": false,
   "scikit-learn": "1.10.0",
   "scipy": "1.18.1",
-  "seconds": 2106.1,
+  "seconds": 973.4,
   "system": "Windows"
  },
  "rules": {
@@ -87,7 +87,7 @@
   "quick": false,
   "scikit-learn": "1.10.0",
   "scipy": "1.18.1",
-  "seconds": 29.6,
+  "seconds": 19.6,
   "system": "Windows"
  },
  "shops": {
@@ -100,7 +100,7 @@
   "quick": false,
   "scikit-learn": "1.10.0",
   "scipy": "1.18.1",
-  "seconds": 234.2,
+  "seconds": 422.6,
   "system": "Windows"
  },
  "speed": {
@@ -113,7 +113,7 @@
   "quick": false,
   "scikit-learn": "1.10.0",
   "scipy": "1.18.1",
-  "seconds": 69.5,
+  "seconds": 74.8,
   "system": "Windows"
  }
 }

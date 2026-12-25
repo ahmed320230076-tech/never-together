@@ -28,7 +28,7 @@ From all baskets: the pairs that are far rarer than chance says, those with the 
 | Usual lift | 69.4% (69.3% to 69.5%) | 10 (5 to 18) | 0 | 57.6% | 9,673 | 308 |
 | This program | 46.1% (45.9% to 46.2%) | 0 | 0 | 42.9% | 3,789 | 778 |
 
-499,500 pairs of products. Shuffled baskets keep the size of every basket and the sales of every product; nothing goes together in them, so every friend there is false. Median of 20 shuffled data sets. In the shuffled baskets the pairs are together 0.998 to 1.000 times as often as this program expects (5 size classes of the expected number).
+499,500 pairs of the 1,000 most sold products. Shuffled baskets keep the size of every basket and the sales of every product; nothing goes together in them, so every friend there is false. Median of 20 shuffled data sets. In the shuffled baskets the pairs are together 0.998 to 1.000 times as often as this program expects (5 size classes of the expected number). These are all orders; the table of friends and strangers counts one half of them, so its numbers are about half as large.
 
 ## The hidden shops
 
@@ -38,7 +38,7 @@ From all baskets: the pairs that are far rarer than chance says, those with the 
 | Shop B | 31.3% | 447 | Cage Free Brown Eggs-Large, Grade A; Grade A Large White Eggs; Fridge Pack Cola; Coke Classic; Super Soft Taco Flour Tortillas |
 | Shop C | 10.2% | 8 | Packaged Grape Tomatoes; Trail Mix; 0% Greek Strained Yogurt; Zero Calorie Cola; Extra Fancy Unsalted Mixed Nuts |
 
-A shop is a group of baskets that the program finds; it may be a region or a warehouse as well. An own product has 99% of its sales in one shop. Found on all baskets. Found again from one half of the baskets (10 runs): 3 shops in 10 runs. Of 1,000 new baskets with two or more own products, 15 (13 to 16) mix two shops; by chance it would be 634 (616 to 641). Both halves name 496 (485 to 509) own products, 496 (485 to 509) of them in the same shop (median of 5 halvings).
+A shop is a group of baskets that the program finds; it may be a region or a warehouse as well. An own product has 99% of its sales in one shop. Found on all baskets. Found again from one half of the baskets (10 runs): 3 shops in 10 runs. Of 1,000 new baskets with two or more own products, 15 (13 to 16) mix two shops; by chance it would be 634 (616 to 641). Each half names about 790 (760 to 810) own products; about 500 (480 to 510) are named by both halves, and all of these in the same shop (median of 5 halvings). Own products of both Shop A and Shop B stand in 71 of 131 aisles.
 
 ## Accepted and refused cuts
 
@@ -47,25 +47,73 @@ A shop is a group of baskets that the program finds; it may be a region or a war
 | first cut | 10 | 26.5% (25.9% to 27.2%) | 2.0% (1.8% to 2.3%) |
 | second cut | 10 | 73.4% (73.1% to 74.3%) | 1.1% (0.8% to 1.4%) |
 | refused cuts | 30 | 2.8% (0.8% to 14.9%) | 6.9% (0.0% to 29.4%) |
+| shuffled baskets, cut by force | 5 | 1.5% (1.4% to 1.6%) | 109.2% (88.2% to 120.7%) |
 
-Shops found on one half of the baskets, the new baskets from the other half. Median (smallest to largest). Left out of the last column: 8 cuts where nothing can be mixed, as for a cut with own products on one side only.
+Shops found on one half of the baskets, the new baskets from the other half. Median (smallest to largest). The last column: of the new baskets with two or more own products, how many hold products of both sides, as a share of how many would by chance. 0% means that no new basket crosses the cut, 100% that the cut means nothing to them. The last row is a control: both halves shuffled, so that nothing goes together, and the best first cut taken although it is refused. Left out of the last column: 8 cuts where nothing can be mixed, as for a cut with own products on one side only.
+
+## A product hidden from the finder
+
+| Hidden product | Shops found | Shop A | Shop B | Shop C |
+| --- | --: | --: | --: | --: |
+| Banana | 3 | 15.03% | 17.49% | 0.22% |
+| Bag of Organic Bananas | 3 | 15.13% | 3.34% | 14.17% |
+| Organic Strawberries | 3 | 11.17% | 2.52% | 6.41% |
+| Organic Baby Spinach | 3 | 10.86% | 0.74% | 5.81% |
+| Large Lemon | 3 | 7.98% | 4.63% | 0.03% |
+| Organic Avocado | 3 | 8.02% | 2.68% | 0.02% |
+| Organic Hass Avocado | 3 | 8.41% | 1.35% | 0.06% |
+| Strawberries | 3 | 3.89% | 5.90% | 7.95% |
+| Limes | 3 | 6.05% | 3.10% | 0.02% |
+| Organic Raspberries | 3 | 5.96% | 1.93% | 0.08% |
+| Organic Blueberries | 3 | 4.10% | 2.31% | 6.11% |
+| Organic Whole Milk (27845) | 3 | 5.61% | 0.73% | 1.01% |
+| Organic Cucumber | 3 | 5.16% | 1.26% | 0.02% |
+| Organic Zucchini | 3 | 5.32% | 1.04% | 0.00% |
+| Organic Yellow Onion | 3 | 4.88% | 1.13% | 0.02% |
+| Organic Garlic | 3 | 5.17% | 0.13% | 0.00% |
+| Seedless Red Grapes | 3 | 3.86% | 2.00% | 2.15% |
+| Asparagus | 3 | 4.06% | 1.44% | 0.02% |
+| Organic Grape Tomatoes | 3 | 4.46% | 0.74% | 0.03% |
+| Organic Red Onion | 3 | 4.75% | 0.40% | 0.00% |
+| Yellow Onions | 3 | 3.58% | 2.31% | 0.02% |
+| Organic Baby Carrots | 3 | 3.75% | 0.54% | 3.51% |
+| Honeycrisp Apple | 3 | 3.64% | 1.40% | 0.00% |
+| Organic Cilantro | 3 | 4.03% | 0.84% | 0.03% |
+| Organic Lemon | 3 | 4.07% | 0.58% | 0.03% |
+| Sparkling Water Grapefruit | 3 | 3.23% | 1.97% | 0.03% |
+| Raspberries | 3 | 1.93% | 1.78% | 8.06% |
+| Organic Fuji Apple | 3 | 2.84% | 2.64% | 0.03% |
+| Small Hass Avocado | 3 | 3.28% | 1.30% | 0.00% |
+| Broccoli Crown | 3 | 2.84% | 1.89% | 0.00% |
+| Organic Baby Arugula | 3 | 3.32% | 0.62% | 0.00% |
+| Red Peppers | 3 | 2.77% | 2.16% | 0.00% |
+| Organic Large Extra Fancy Fuji Apple | 3 | 3.23% | 0.83% | 0.00% |
+| Original Hummus | 3 | 3.53% | 0.22% | 0.03% |
+| Organic Blackberries | 3 | 2.61% | 1.77% | 0.81% |
+| Organic Gala Apples | 3 | 3.21% | 0.85% | 0.02% |
+| Fresh Cauliflower | 3 | 2.98% | 0.94% | 0.02% |
+| Organic Half & Half | 3 | 2.36% | 1.46% | 1.36% |
+| Michigan Organic Kale | 3 | 3.06% | 0.59% | 0.02% |
+| Organic Small Bunch Celery | 3 | 3.16% | 0.53% | 0.02% |
+
+Each product was taken out of the baskets, the shops were found from one half of them and the other half was placed without it. The cells: in how many of the baskets of each shop it is then. Shops are lettered by size; a basket that holds nothing else cannot be placed and is left out. Of the 40 best-selling products, 28 are in under 0.1% of the baskets of one shop.
 
 ## Friends and strangers
 
 | Kind of pair | Pairs | Expected 20 or more | Times expected | With the shops | Explained | One aisle | Similar pairs |
 | --- | --: | --: | --: | --: | --: | --: | --: |
-| Friends at first sight | 1,726 (1,680 to 1,770) | 578 (558 to 608) | 4.2 (4.1 to 4.4) | 2.6 (2.6 to 2.7) | 15% (14% to 15%) | 48.1% (46.6% to 49.6%) | 7.5% (7.0% to 7.8%) |
+| Friends at first sight | 1,726 (1,680 to 1,770) | 578 (558 to 608) | 4.2 (4.1 to 4.4) | 2.6 (2.6 to 2.7) | 15% (14% to 15%) | 48.1% (46.6% to 49.6%) | 7.5% (7.1% to 7.7%) |
 | of these: still friends | 734 (722 to 745) | 184 (167 to 197) | 6.6 (6.5 to 7.7) | 5.2 (5.1 to 6.0) | 3% (3% to 4%) | 65.2% (64.0% to 66.4%) | 6.7% (6.0% to 7.1%) |
-| of these: mostly the same shop | 94 (85 to 103) | 2.5 (1 to 5) | 8.9 (8.5 to 9.2) | 1.4 (1.3 to 1.5) | 64% (60% to 68%) | 22.2% (19.1% to 26.4%) | 4.5% (3.4% to 6.3%) |
-| of these: in between | 902 (858 to 933) | 393 (383 to 419) | 2.9 (2.9 to 3.0) | 2.0 (2.0 to 2.1) | 22% (21% to 22%) | 37.4% (35.0% to 38.3%) | 8.6% (8.0% to 9.0%) |
+| of these: mostly the same shop | 94 (85 to 103) | 2.5 (1 to 5) | 8.9 (8.5 to 9.2) | 1.4 (1.3 to 1.5) | 64% (60% to 68%) | 22.2% (19.1% to 26.4%) | 4.5% (3.5% to 6.4%) |
+| of these: in between | 902 (858 to 933) | 393 (383 to 419) | 2.9 (2.9 to 3.0) | 2.0 (2.0 to 2.1) | 22% (21% to 22%) | 37.4% (35.0% to 38.3%) | 8.6% (7.9% to 9.0%) |
 | Friends only seen with the shops known | 24 (19 to 33) | 12 (7 to 18) | 2.2 (2.0 to 2.4) | 3.0 (2.6 to 4.1) | -12% (-17% to -9%) | 38.8% (12.5% to 52.6%) | 9.1% (6.7% to 13.2%) |
-| Strangers at first sight | 196 (185 to 208) | 180 (164 to 187) | 0.044 (0.043 to 0.046) | 0.15 (0.13 to 0.22) | 91% (90% to 92%) | 15.8% (14.7% to 17.5%) | 11.2% (10.5% to 12.6%) |
-| of these: rivals | 28 (24 to 32) | 28 (24 to 32) | 0.065 (0.056 to 0.075) | 0.058 (0.054 to 0.065) | -9% (-11% to -8%) | 78.9% (75.0% to 81.5%) | 14.3% (12.0% to 18.3%) |
-| of these: mostly different shops | 162 (151 to 170) | 147 (132 to 151) | 0.040 (0.039 to 0.044) | 0.27 (0.23 to 0.33) | 93% (93% to 94%) | 4.9% (3.3% to 6.6%) | 10.5% (9.3% to 11.8%) |
-| of these: in between | 7 (5 to 10) | 6.5 (4 to 9) | 0.083 (0.059 to 0.11) | 0.12 (0.093 to 0.15) | 39% (28% to 46%) | 31.0% (12.5% to 40.0%) | 10.6% (3.8% to 21.1%) |
-| Rivals only seen with the shops known | 6.5 (4 to 11) | 5.5 (3 to 8) | 0.18 (0.14 to 0.23) | 0.14 (0.11 to 0.18) | -38% (-47% to -34%) | 95.5% (66.7% to 100.0%) | 8.2% (4.3% to 15.0%) |
+| Strangers at first sight | 196 (185 to 208) | 180 (164 to 187) | 0.044 (0.043 to 0.046) | 0.15 (0.13 to 0.22) | 91% (90% to 92%) | 15.8% (14.7% to 17.5%) | 11.3% (10.6% to 12.7%) |
+| of these: rivals | 28 (24 to 32) | 28 (24 to 32) | 0.065 (0.056 to 0.075) | 0.058 (0.054 to 0.065) | -9% (-11% to -8%) | 78.9% (75.0% to 81.5%) | 14.3% (11.6% to 18.6%) |
+| of these: mostly different shops | 162 (151 to 170) | 147 (132 to 151) | 0.040 (0.039 to 0.044) | 0.27 (0.23 to 0.33) | 93% (93% to 94%) | 4.9% (3.3% to 6.6%) | 10.5% (9.4% to 11.6%) |
+| of these: in between | 7 (5 to 10) | 6.5 (4 to 9) | 0.083 (0.059 to 0.11) | 0.12 (0.093 to 0.15) | 39% (28% to 46%) | 31.0% (12.5% to 40.0%) | 10.6% (2.5% to 21.1%) |
+| Rivals only seen with the shops known | 6.5 (4 to 11) | 5.5 (3 to 8) | 0.18 (0.14 to 0.23) | 0.14 (0.11 to 0.18) | -38% (-47% to -34%) | 95.5% (66.7% to 100.0%) | 8.2% (4.3% to 16.2%) |
 
-Shops from one half of the baskets, pairs counted in the other half: median of 10 runs, so the parts need not add up. Times expected: together divided by the expected number, typical (median) pair; With the shops: the same with the shops known. Explained: how much of the difference from chance is gone when the shops are known, typical pair; below 0 the shops make the pair even more remarkable. In between: the shops explain less than half, and what is left is no longer over twice (under a fifth of) the expected number, or could be luck. Similar pairs: random pairs with nearly the same expected number. The program never reads the aisles.
+Shops from one half of the baskets, pairs counted in the other half: median of 10 runs, so the parts need not add up. Times expected: together divided by the expected number, typical (median) pair; With the shops: the same with the shops known. Explained: how much of the difference from chance is gone when the shops are known, typical pair; below 0 the shops make the pair even more remarkable. In between: the shops explain less than half, and what is left is no longer over twice (under a fifth of) the expected number, or could be luck. Similar pairs: random pairs with nearly the same expected number. The program never reads the aisles. Pairs of the 1,000 most sold products. Counted in missing baskets the shops explain 50% (49% to 51%) of what the strangers miss.
 
 ## Rivals
 
@@ -125,19 +173,19 @@ Made-up supermarkets with known shops; middle: three shops, half of the products
 
 ## Other methods
 
-| Setting | never-together (told nothing) | k-means | Topic model | Co-clustering | All in one shop |
-| --- | --: | --: | --: | --: | --: |
-| middle | **91.7% (74.9% to 95.8%)** | 63.8% (37.5% to 94.2%) | 88.9% (52.6% to 94.2%) | 87.4% (60.9% to 94.5%) | 50.3% |
-| 2 shops | **96.7% (95.5% to 98.1%)** | 94.9% (92.0% to 96.8%) | 96.2% (55.9% to 97.4%) | 96.4% (60.1% to 97.7%) | 59.9% |
-| 5 shops | **68.3% (20.5% to 91.4%)** | 31.3% (26.0% to 83.8%) | 41.6% (29.5% to 88.9%) | 41.9% (20.7% to 76.3%) | 20.6% |
-| small third shop | **86.6% (84.3% to 88.4%)** | 65.5% (36.3% to 71.2%) | 67.8% (58.2% to 88.0%) | 85.9% (58.6% to 87.9%) | 60.1% |
-| 10% own | 50.1% (49.1% to 51.4%) | 38.4% (34.7% to 50.6%) | 36.8% (34.4% to 40.7%) | 49.8% (40.3% to 51.4%) | 50.1% |
-| 20% own | 50.2% (49.1% to 51.4%) | 41.7% (35.5% to 45.6%) | 37.5% (34.9% to 43.8%) | 50.2% (40.3% to 56.6%) | 50.2% |
-| 30% own | **70.4% (49.1% to 74.3%)** | 41.6% (36.4% to 51.6%) | 43.7% (37.0% to 63.0%) | 51.0% (49.1% to 72.1%) | 50.2% |
-| no tastes | **92.4% (75.3% to 95.9%)** | 86.1% (77.8% to 94.8%) | 90.5% (52.1% to 94.4%) | 91.3% (75.7% to 95.7%) | 50.3% |
-| strong tastes | **72.7% (49.3% to 93.8%)** | 38.0% (36.2% to 39.2%) | 37.9% (36.7% to 63.0%) | 38.4% (36.6% to 50.9%) | 50.3% |
+| Setting | never-together (told nothing) | Right number of shops | k-means | Topic model | Co-clustering | All in one shop |
+| --- | --: | --: | --: | --: | --: | --: |
+| middle | **91.7% (74.9% to 95.8%)** | 14 of 20 | 63.8% (37.5% to 94.2%) | **90.1% (52.4% to 94.2%)** | 87.4% (60.9% to 94.5%) | 50.3% |
+| 2 shops | **96.7% (95.5% to 98.1%)** | 20 of 20 | **94.9% (92.0% to 96.8%)** | **96.3% (94.7% to 97.5%)** | **96.4% (60.1% to 97.7%)** | 59.9% |
+| 5 shops | **68.3% (20.5% to 91.4%)** | 7 of 20 | 31.3% (26.0% to 83.8%) | 41.1% (28.9% to 89.1%) | 41.9% (20.7% to 76.3%) | 20.6% |
+| small third shop | **86.6% (84.3% to 88.4%)** | 0 of 20 | 65.5% (36.3% to 71.2%) | 68.3% (58.3% to 87.8%) | **85.9% (58.6% to 87.9%)** | 60.1% |
+| 10% own | 50.1% (49.1% to 51.4%) | 0 of 20 | 38.4% (34.7% to 50.6%) | 36.5% (34.5% to 39.0%) | 49.8% (40.3% to 51.4%) | 50.1% |
+| 20% own | 50.2% (49.1% to 51.4%) | 0 of 20 | 41.7% (35.5% to 45.6%) | 37.2% (34.7% to 41.2%) | 50.2% (40.3% to 56.6%) | 50.2% |
+| 30% own | **70.4% (49.1% to 74.3%)** | 0 of 20 | 41.6% (36.4% to 51.6%) | 43.1% (36.5% to 63.3%) | 51.0% (49.1% to 72.1%) | 50.2% |
+| no tastes | **92.4% (75.3% to 95.9%)** | 15 of 20 | 86.1% (77.8% to 94.8%) | **90.5% (51.9% to 94.4%)** | **91.3% (75.7% to 95.7%)** | 50.3% |
+| strong tastes | **72.7% (49.3% to 93.8%)** | 2 of 20 | 38.0% (36.2% to 39.2%) | 37.8% (36.7% to 63.0%) | 38.4% (36.6% to 50.9%) | 50.3% |
 
-Median share of baskets in the right shop. Markets for each setting: 20. All methods but never-together are told the number of shops. Each of the other three was tried in two variants; shown is the better one in this setting, which is a favour to them. Bold: the best of a row, if it is at least two points above all in one shop. In 10% own, 20% own no method finds the shops.
+Median share of baskets in the right shop, in made-up markets of 5,000 baskets. Markets for each setting: 20. All methods but never-together are told the number of shops. Each of the other three was tried in two variants; shown is the better one in this setting, which is a favour to them. Bold: every method within 2 points of the best of its row, if the best is at least 2 points above all in one shop. In 10% own, 20% own no method finds the shops.
 
 ## Where nothing is
 
@@ -198,6 +246,16 @@ A part of all real baskets to learn from, tried on a random half of the rest.
 
 Sensitive: a cut needs 5 own products on both sides and 5% of the judged ones, not 10 and 15%.
 
+## What kind of baskets
+
+| Shop | Baskets | Products in a basket (median) | With one product | Own products | Baskets without any own product |
+| --- | --: | --: | --: | --: | --: |
+| Shop A | 79,888 | 9 | 5.3% | 544 | 33,806 |
+| Shop B | 38,295 | 10 | 2.3% | 447 | 11,991 |
+| Shop C | 13,026 | 4 | 13.7% | 8 | 10,386 |
+
+All baskets, each in its likeliest shop. A basket without any own product holds none of any shop.
+
 ## Expected numbers, class by class
 
 | Expected number | Pairs | Shuffled: this program | Shuffled: without the correction | Shuffled: usual lift | Real: this program | Real: usual lift |
@@ -206,7 +264,7 @@ Sensitive: a cut needs 5 own products on both sides and 5% of the judged ones, n
 | 5 to 20 | 96,255 | 0.998 | 0.939 | 1.470 | 1.065 | 1.567 |
 | 20 to 100 | 22,286 | 1.000 | 0.942 | 1.449 | 1.171 | 1.697 |
 | 100 to 500 | 2,036 | 1.000 | 0.945 | 1.421 | 1.291 | 1.834 |
-| 500 or more | 95 | 0.998 | 0.946 | 1.376 | 1.196 | 1.649 |
+| 500 or more | 95 | 0.998 | 0.947 | 1.376 | 1.196 | 1.649 |
 
 Together divided by the expected number, all pairs of a class and all shuffled data sets added up; for shuffled baskets it should be 1. Without the correction: as if the products of one basket did not compete for its places.
 
@@ -224,12 +282,12 @@ Single pairs in 20 shuffled data sets. A Poisson number would have a variance eq
 
 | Support | FP-Growth, seconds | Sets found | Matrix, seconds | Sets of one and two found | Repeats |
 | --- | --: | --: | --: | --: | --: |
-| 2% | 0.983 (0.887 to 1.07) | 40 | 0.0142 (0.0137 to 0.0226) | 40 | 3 |
-| 1% | 1.32 (1.3 to 1.36) | 120 | 0.0204 (0.0198 to 0.0207) | 120 | 3 |
-| 0.5% | 2.04 (1.91 to 2.06) | 364 | 0.0361 (0.0293 to 0.0391) | 363 | 3 |
-| 0.2% | 3.28 (3.25 to 3.52) | 1,574 | 0.0789 (0.0756 to 0.0814) | 1,537 | 3 |
+| 2% | 0.968 (0.896 to 1.02) | 40 | 0.0177 (0.0139 to 0.018) | 40 | 3 |
+| 1% | 1.34 (1.22 to 1.34) | 120 | 0.0208 (0.0202 to 0.0214) | 120 | 3 |
+| 0.5% | 2.12 (1.89 to 2.27) | 364 | 0.0318 (0.0293 to 0.0369) | 363 | 3 |
+| 0.2% | 3.38 (3.24 to 3.49) | 1,574 | 0.0762 (0.0631 to 0.0823) | 1,537 | 3 |
 
-The matrix way finds sets of one and two products only. The whole command on all real baskets, reading included: 15 (14 to 15) seconds (3 runs).
+The matrix way finds sets of one and two products only. The whole command on all real baskets, reading included: 15 (14 to 17) seconds (3 runs).
 
 ## My notebook's numbers
 

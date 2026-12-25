@@ -66,7 +66,7 @@ most sold,1,6,2.045,1.691,partly shops
 most sold,1,7,0.736,0.826,neither
 most sold,1,8,0.949,0.876,neither
 most sold,1,9,1.968,1.713,neither
-most sold,1,10,1.402,1.312,neither
+most sold,1,10,1.402,1.313,neither
 most sold,1,11,1.394,1.134,neither
 most sold,1,12,1.681,1.414,neither
 most sold,1,13,1.387,1.156,neither
@@ -77,7 +77,7 @@ most sold,1,17,1.148,1.008,neither
 most sold,1,18,1.308,1.081,neither
 most sold,1,19,1.286,1.030,neither
 most sold,1,20,0.590,0.568,neither
-most sold,1,21,1.398,1.153,neither
+most sold,1,21,1.398,1.154,neither
 most sold,1,22,1.018,0.903,neither
 most sold,1,23,1.234,1.032,neither
 most sold,1,24,1.855,1.514,neither
@@ -109,7 +109,7 @@ most sold,1,49,1.689,1.388,neither
 most sold,1,50,0.060,0.051,rivals
 most sold,1,51,0.661,0.874,neither
 most sold,1,52,0.941,1.281,neither
-most sold,1,53,1.478,1.337,neither
+most sold,1,53,1.478,1.338,neither
 most sold,1,54,1.852,1.493,neither
 most sold,1,55,0.851,0.805,neither
 most sold,1,56,1.165,0.985,neither
@@ -160,7 +160,7 @@ most sold,2,43,1.137,0.900,neither
 most sold,2,44,1.565,1.290,neither
 most sold,2,45,1.094,0.949,neither
 most sold,2,46,0.761,0.704,neither
-most sold,2,47,1.247,0.961,neither
+most sold,2,47,1.247,0.962,neither
 most sold,2,48,1.982,1.595,neither
 most sold,2,49,1.829,1.437,neither
 most sold,2,50,1.640,1.324,neither
@@ -174,7 +174,7 @@ most sold,2,57,1.245,0.972,neither
 most sold,2,58,1.139,0.954,neither
 most sold,2,59,1.090,0.843,neither
 most sold,3,4,1.462,1.283,neither
-most sold,3,5,1.813,1.441,neither
+most sold,3,5,1.813,1.442,neither
 most sold,3,6,1.645,1.230,neither
 most sold,3,7,0.956,1.140,neither
 most sold,3,8,1.485,1.274,neither
@@ -391,7 +391,7 @@ most sold,6,56,0.963,0.853,neither
 most sold,6,57,1.837,1.367,neither
 most sold,6,58,1.537,1.166,neither
 most sold,6,59,0.762,0.535,neither
-most sold,7,8,0.954,1.128,neither
+most sold,7,8,0.955,1.128,neither
 most sold,7,9,0.686,0.835,neither
 most sold,7,10,1.606,1.659,neither
 most sold,7,11,0.854,1.060,neither
@@ -559,7 +559,7 @@ most sold,10,22,1.198,1.228,neither
 most sold,10,23,1.014,1.007,neither
 most sold,10,24,1.198,1.174,neither
 most sold,10,25,0.769,0.818,neither
-most sold,10,26,3.207,2.846,friends
+most sold,10,26,3.207,2.847,friends
 most sold,10,27,0.832,0.930,neither
 most sold,10,28,0.832,0.855,neither
 most sold,10,29,1.080,1.153,neither
@@ -586,7 +586,7 @@ most sold,10,49,1.297,1.275,neither
 most sold,10,50,1.229,1.227,neither
 most sold,10,51,0.338,0.403,neither
 most sold,10,52,0.945,1.194,neither
-most sold,10,53,1.893,1.487,neither
+most sold,10,53,1.893,1.488,neither
 most sold,10,54,1.443,1.404,neither
 most sold,10,55,0.842,0.892,neither
 most sold,10,56,0.623,0.556,neither
@@ -710,7 +710,7 @@ most sold,13,32,1.566,1.165,neither
 most sold,13,33,1.390,0.958,neither
 most sold,13,34,1.022,0.896,neither
 most sold,13,35,1.562,1.154,neither
-most sold,13,36,2.615,1.972,partly shops
+most sold,13,36,2.616,1.972,partly shops
 most sold,13,37,0.739,0.670,neither
 most sold,13,38,2.150,1.563,partly shops
 most sold,13,39,2.274,1.624,partly shops
@@ -1123,7 +1123,7 @@ most sold,23,40,2.333,1.582,partly shops
 most sold,23,41,2.310,1.726,partly shops
 most sold,23,42,2.406,2.040,friends
 most sold,23,43,2.286,1.651,partly shops
-most sold,23,44,1.508,1.135,neither
+most sold,23,44,1.509,1.135,neither
 most sold,23,45,0.940,0.745,neither
 most sold,23,46,1.177,0.998,neither
 most sold,23,47,3.977,2.794,friends
@@ -1289,7 +1289,7 @@ most sold,28,41,1.408,1.117,neither
 most sold,28,42,1.382,1.203,neither
 most sold,28,43,1.768,1.367,neither
 most sold,28,44,1.464,1.167,neither
-most sold,28,45,1.282,1.062,neither
+most sold,28,45,1.282,1.063,neither
 most sold,28,46,1.323,1.152,neither
 most sold,28,47,1.270,0.962,neither
 most sold,28,48,1.055,0.826,neither
@@ -1312,7 +1312,7 @@ most sold,29,34,1.341,1.248,neither
 most sold,29,35,1.248,1.056,neither
 most sold,29,36,2.191,1.871,partly shops
 most sold,29,37,0.976,0.939,neither
-most sold,29,38,2.129,1.789,partly shops
+most sold,29,38,2.129,1.790,partly shops
 most sold,29,39,1.628,1.359,neither
 most sold,29,40,2.189,1.783,partly shops
 most sold,29,41,1.174,0.998,neither
@@ -2304,7 +2304,7 @@ by shop,9,46,0.000,0.000,neither
 by shop,9,47,0.000,0.000,neither
 by shop,9,48,0.773,0.759,neither
 by shop,9,49,1.154,0.899,neither
-by shop,9,50,1.159,0.862,neither
+by shop,9,50,1.159,0.863,neither
 by shop,9,51,1.261,0.877,neither
 by shop,9,52,1.418,1.123,neither
 by shop,9,53,1.357,0.967,neither
@@ -2901,7 +2901,7 @@ by shop,23,48,0.757,0.643,neither
 by shop,23,49,0.159,0.575,different shops
 by shop,23,50,0.171,0.599,different shops
 by shop,23,51,0.019,0.240,different shops
-by shop,23,52,0.363,0.520,neither
+by shop,23,52,0.364,0.520,neither
 by shop,23,53,0.199,0.477,different shops
 by shop,23,54,0.152,0.671,different shops
 by shop,23,55,0.481,0.426,neither
@@ -2999,7 +2999,7 @@ by shop,26,44,0.000,0.000,neither
 by shop,26,45,0.000,0.000,neither
 by shop,26,46,0.000,0.000,neither
 by shop,26,47,0.000,0.000,neither
-by shop,26,48,1.103,0.936,neither
+by shop,26,48,1.103,0.937,neither
 by shop,26,49,0.258,0.920,neither
 by shop,26,50,0.127,0.440,different shops
 by shop,26,51,0.071,0.844,different shops
@@ -3354,7 +3354,7 @@ by shop,40,42,5.273,0.596,neither
 by shop,40,43,2.091,0.236,neither
 by shop,40,44,9.042,1.018,same shop
 by shop,40,45,14.135,1.591,same shop
-by shop,40,46,19.243,2.179,partly shops
+by shop,40,46,19.243,2.180,partly shops
 by shop,40,47,4.252,0.478,neither
 by shop,40,48,0.008,1.384,different shops
 by shop,40,49,1.297,1.221,neither
@@ -3369,19 +3369,19 @@ by shop,40,57,0.027,2.315,different shops
 by shop,40,58,2.052,1.332,neither
 by shop,40,59,0.271,1.280,neither
 by shop,41,42,20.511,2.322,partly shops
-by shop,41,43,15.792,1.783,same shop
+by shop,41,43,15.792,1.784,same shop
 by shop,41,44,22.759,2.568,partly shops
 by shop,41,45,19.945,2.249,partly shops
 by shop,41,46,0.595,0.068,neither
 by shop,41,47,19.459,2.191,partly shops
 by shop,41,48,0.009,0.800,different shops
-by shop,41,49,0.872,0.822,neither
+by shop,41,49,0.872,0.823,neither
 by shop,41,50,0.238,0.334,neither
 by shop,41,51,0.088,0.119,rivals
 by shop,41,52,0.000,0.000,different shops
 by shop,41,53,0.000,0.000,different shops
 by shop,41,54,0.000,0.000,different shops
-by shop,41,55,0.837,0.561,neither
+by shop,41,55,0.838,0.561,neither
 by shop,41,56,0.000,0.000,different shops
 by shop,41,57,0.000,0.000,different shops
 by shop,41,58,0.715,0.464,neither
@@ -3462,7 +3462,7 @@ by shop,46,57,0.000,0.000,neither
 by shop,46,58,1.884,1.210,neither
 by shop,46,59,0.263,1.227,neither
 by shop,47,48,0.000,0.000,different shops
-by shop,47,49,0.906,0.841,neither
+by shop,47,49,0.906,0.842,neither
 by shop,47,50,0.526,0.726,neither
 by shop,47,51,0.343,0.455,neither
 by shop,47,52,0.000,0.000,different shops
@@ -3492,7 +3492,7 @@ by shop,49,54,2.045,1.691,partly shops
 by shop,49,55,0.736,0.826,neither
 by shop,49,56,0.949,0.876,neither
 by shop,49,57,1.968,1.713,neither
-by shop,49,58,1.402,1.312,neither
+by shop,49,58,1.402,1.313,neither
 by shop,49,59,1.394,1.134,neither
 by shop,50,51,1.458,1.155,neither
 by shop,50,52,1.082,0.973,neither
@@ -3504,7 +3504,7 @@ by shop,50,57,2.586,2.153,friends
 by shop,50,58,2.190,2.092,friends
 by shop,50,59,1.666,1.305,neither
 by shop,51,52,1.462,1.283,neither
-by shop,51,53,1.813,1.441,neither
+by shop,51,53,1.813,1.442,neither
 by shop,51,54,1.645,1.230,neither
 by shop,51,55,0.956,1.140,neither
 by shop,51,56,1.485,1.274,neither
@@ -3529,7 +3529,7 @@ by shop,54,56,1.654,1.331,neither
 by shop,54,57,2.329,1.757,partly shops
 by shop,54,58,1.235,1.222,neither
 by shop,54,59,1.198,0.857,neither
-by shop,55,56,0.954,1.128,neither
+by shop,55,56,0.955,1.128,neither
 by shop,55,57,0.686,0.835,neither
 by shop,55,58,1.606,1.659,neither
 by shop,55,59,0.854,1.060,neither

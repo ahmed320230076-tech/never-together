@@ -1,3 +1,5 @@
 * text=auto eol=lf
 *.png binary
 *.gif binary
+# GitHub should not count the old notebook as code of this project
+*.ipynb linguist-documentation

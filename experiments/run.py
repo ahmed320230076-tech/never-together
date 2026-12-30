@@ -174,6 +174,8 @@ def parse(argv):
         parser.error("the experiments on real baskets need --data FOLDER")
     args.names = [name for name in names if name in wanted and (args.data or name in MADE_UP)]
     args.out = Path(args.out or PROJECT / ("results_quick" if args.quick else "results"))
+    if args.out.exists() and not args.out.is_dir():
+        parser.error(f"--out: '{args.out}' is a file, not a folder")
     return args
 
 

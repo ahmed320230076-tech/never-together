@@ -45,6 +45,7 @@ MOST_ROWS = {
     "shop_facts.csv": 8,
     "aisles.csv": 1100,  # 134 aisles for up to 8 shops
     "hidden.csv": 320,  # 40 products for up to 8 shops
+    "organic.csv": 8,
 }
 
 
@@ -409,6 +410,48 @@ def test_the_aisles_of_own_products_by_hand():
         (12, 1, 0, 0),
         (12, 1, 1, 0),
     ]
+
+
+def organic_case(monkeypatch, found):
+    """Ten baskets, two shops, two organic products; the finder is replaced by `found`."""
+    # 0 and 2 are organic; shop 0 owns 0 and 1, shop 1 owns 2 and 3; 4 is sold in both
+    lists = [[0, 1], [0, 1, 4], [0, 4], [0], [1]] + [[2, 3], [2, 3], [2, 4], [0, 3, 4], [2]]
+    B = from_lists(lists, 5)
+    names = ["Organic Milk", "Milk", "Lemon, ORGANIC", "Tea", "Salt"]
+    asked = []
+    monkeypatch.setattr(shops, "find_shops", lambda rest: asked.append(rest.toarray()) or found)
+    owner, shop = np.array([0, 0, 1, 1, -1]), np.repeat([0, 1], 5)
+    return B, names, shop, owner, asked
+
+
+def test_the_shops_without_the_organic_products_by_hand(monkeypatch):
+    found = SimpleNamespace(shares=np.array([0.5, 0.5]))
+    B, names, shop, owner, asked = organic_case(monkeypatch, found)
+
+    def placed(found, rest):  # new shop 1: a basket with Milk; the third one goes wrong
+        milk = rest[:, [0]].toarray().ravel()
+        return np.stack([1 - milk, milk], axis=1)
+
+    monkeypatch.setattr(shops, "place", placed)
+    # Left are baskets 0, 1, 2 and 4 of shop 0 and all of shop 1 but the last. New shop 1 has
+    # 0, 1 and 4: it is the old shop 0. Its own organic product 0 is in the baskets 0, 1, 2 and 8
+    # that are left, twice in the new shop. Product 2 is in 5, 6 and 7, all in the new shop 0.
+    assert shops.without_organic(B, names, shop, owner, 2) == [
+        (0, 2, 1, 9, 4, 2, 2, 4, 3, 0.5),
+        (1, 2, 1, 10, 5, 2, 2, 4, 4, 1.0),
+    ]
+    np.testing.assert_array_equal(asked[0], B.toarray()[:, [1, 3, 4]])
+
+
+def test_a_shop_that_does_not_come_back_without_the_organic_products(monkeypatch):
+    found = SimpleNamespace(shares=np.array([1.0]))
+    B, names, shop, owner, _ = organic_case(monkeypatch, found)
+    monkeypatch.setattr(shops, "place", lambda found, rest: np.ones((rest.shape[0], 1)))
+    rows = shops.without_organic(B, names, shop, owner, 2)
+    assert sorted(row[6:9] for row in rows) == [(1, 4, 0), (1, 4, 4)]
+    names = list("abcde")  # nothing is organic, so nothing is hidden and no share can be told
+    rows = shops.without_organic(B, names, shop, owner, 2)
+    assert [(row[2], *row[4:6], row[-1]) for row in rows] == [(0, 0, 0, None)] * 2
 
 
 def test_the_facts_and_aisles_of_all_baskets(made):

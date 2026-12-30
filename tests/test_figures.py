@@ -175,6 +175,9 @@ def test_markets_takes_the_best_other_method_at_5000_baskets(folder):
         "middle", "2 shops", "10% own", "no tastes"
     ]  # fmt: skip
     assert {"never-together", "best other method", "all in one shop"} <= set(words)
+    bold = [t.get_text() for t in figure.texts if t.get_weight() == "bold"]
+    # as in the table: in "10% own" nobody finds the shops
+    assert [t for t in bold if t.endswith("%")] == ["99.0%", "90.0%", "95.0%", "93.4%"]
 
 
 def test_a_lead_of_two_points_is_not_clearly_ahead():

@@ -33,6 +33,13 @@ def test_byte_order_mark_spaces_empty_lines_and_more_columns(tmp_path):
     assert data.orders == ["1"] and data.products == ["a", "b"]
 
 
+def test_lines_of_commas_only_are_empty(tmp_path):
+    text = ",\norder_id,product_id\n1,a\n , \n2,b\n,\n,\n"
+    names = write(tmp_path, ",\nid,name\na,Ay\n,\nb,Bee\n,\n", "names.csv")
+    data = read(write(tmp_path, text), "order_id", "product_id", names)
+    assert data.orders == ["1", "2"] and data.products == ["Ay", "Bee"]
+
+
 def test_names(tmp_path):
     text = 'id,name,aisle\nb,Brown  bread,3\nz,unused,1\nc,,2\na,5" nail,2\n'
     data = read(write(tmp_path, GOOD), "order_id", "product_id", write(tmp_path, text, "n.csv"))
@@ -59,6 +66,13 @@ def named(tmp_path, names_text, product="product_id", orders=GOOD):
         ("id,what,aisle\na,Ay,1\nb,Bee,1\nc,See,2\n", ("id", "what")),  # no "name": the next one
         ("label,product_id\nAy,a\nBee,b\nSee,c\n", ("product_id", "label")),  # the ids come last
         ("x,product_id,y\n1,a,Ay\n1,b,Bee\n1,c,See\n", ("product_id", "y")),
+        # row numbers without a title, as pandas writes them: they are not the ids
+        (",sku,label\n0,a,Ay\n1,b,Bee\n2,c,See\n", ("sku", "label")),
+        (",product_id,name\n0,a,Ay\n1,b,Bee\n2,c,See\n", ("product_id", "name")),
+        # several columns with "name": the one that is surely the product's
+        ("id,aisle_name,Product Name\na,F,Ay\nb,F,Bee\nc,F,See\n", ("id", "Product Name")),
+        ("id,brand_name,name\na,Acme,Ay\nb,Acme,Bee\nc,Acme,See\n", ("id", "name")),
+        ("id,name,product_name\na,F,Ay\nb,F,Bee\nc,F,See\n", ("id", "product_name")),
     ],
 )
 def test_which_columns_of_the_names_are_taken(tmp_path, text, titles):
@@ -66,6 +80,20 @@ def test_which_columns_of_the_names_are_taken(tmp_path, text, titles):
     assert products == ["Ay", "Bee", "See"]
     assert notes == (
         f"Names from '{path}': ids from the column '{titles[0]}', names from '{titles[1]}'.",
+    )
+
+
+def test_the_name_goes_with_the_title_of_the_product(tmp_path):
+    orders = "order_id,Item_id\n1,a\n1,b\n"
+    text = "Item_id,name of the shelf,product_name,item_name\na,F,x,Ay\nb,F,y,Bee\n"
+    assert named(tmp_path, text, "Item_id", orders)[0] == ["Ay", "Bee"]
+
+
+def test_ids_without_a_title(tmp_path):
+    products, notes, path = named(tmp_path, ",name\na,Ay\nb,Bee\nc,See\n")
+    assert products == ["Ay", "Bee", "See"]
+    assert notes == (
+        f"Names from '{path}': ids from the column number 1 (it has no title), names from 'name'.",
     )
 
 
@@ -120,7 +148,9 @@ def test_two_products_with_the_same_name_can_be_told_apart(tmp_path):
         ("", "is empty"),
         ("\n\n", "is empty"),
         ("order_id,product_id\n", "no lines of data"),
-        ("order_id;product_id\n1;a\n", "semicolons"),
+        ("order_id;product_id\n1;a\n", "are separated by semicolons; save it with commas"),
+        ('\n"order_id";"product_id"\n"1";"a"\n', "are separated by semicolons; save it with"),
+        ("order_id\tproduct_id\n1\ta\n", "are separated by tabs; save it with commas"),
         ("order_id,item\n1,a\n", "there is no column 'product_id'; there are: order_id, item"),
         ("order_id,product_id,order_id\n1,a,2\n", "two columns are called 'order_id'"),
         ("order_id,product_id\n1,a\n\n\n2, \n", "line 5: the column 'product_id' is empty"),
@@ -142,6 +172,11 @@ def test_bad_files(tmp_path, text, words):
         ("id,name\na,x\na,y\n", "appears twice"),
         ("id\na\n", "two columns"),
         ("id;name\n", "semicolons"),
+        ('"id"\t"name"\n"a"\t"x"\n', "tabs"),
+        (
+            "id,brand_name,aisle_name\na,Acme,Fruit\n",
+            "several columns with 'name' in the title (brand_name, aisle_name): call the one",
+        ),
         ("a,apple\nb,bread\n", "must hold the column names, but 'a' is a product id"),
     ],
 )

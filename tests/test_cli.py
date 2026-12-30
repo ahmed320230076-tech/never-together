@@ -46,8 +46,9 @@ def test_a_run_with_names_and_output(capsys, files, tmp_path):
     assert "2,989 baskets" in out or "3,000 baskets" in out
     assert "2 shops" in out and "Rivals:" in out and "Written:" in out
     assert "At first sight, without the shops, " in out and "neighbour" not in out.lower()
-    header = out_file.read_text(encoding="utf-8").splitlines()[0]
-    assert header == "product_a,product_b,together,expected,with_shops,first_sight,kind"
+    header = out_file.read_bytes().splitlines()[0]
+    mark = b"\xef\xbb\xbf"  # Excel reads the file as UTF-8 only with it
+    assert header == mark + b"product_a,product_b,together,expected,with_shops,first_sight,kind"
 
 
 @pytest.mark.parametrize(
@@ -58,6 +59,8 @@ def test_a_run_with_names_and_output(capsys, files, tmp_path):
         (["--show", "-1"], "--show must be 0 or more"),
         (["--out", "missing/pairs.csv"], "does not exist"),
         (["--out", "."], "is a folder"),
+        (["--out", "new/"], "'new/' is a folder"),
+        (["--out", "new" + os.sep], "is a folder"),
         (["--top", "many"], "invalid int value"),
         (["--sho", "3"], "see --help"),
     ],

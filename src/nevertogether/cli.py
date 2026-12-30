@@ -68,7 +68,7 @@ def _check_out(out, sources):
     """Before the long calculation: can the pairs be written at the end?"""
     if out is None:
         return
-    if Path(out).is_dir():
+    if Path(out).is_dir() or out.endswith(("/", os.sep)):
         raise Problem(f"'{out}' is a folder, not a file name")
     if not Path(out).resolve().parent.is_dir():
         raise Problem(f"the folder for '{out}' does not exist")

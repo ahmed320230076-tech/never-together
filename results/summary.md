@@ -28,7 +28,7 @@ From all baskets: the pairs that are far rarer than chance says, those with the 
 | Usual lift | 69.4% (69.3% to 69.5%) | 10 (5 to 18) | 0 | 57.6% | 9,673 | 308 |
 | This program | 46.1% (45.9% to 46.2%) | 0 | 0 | 42.9% | 3,789 | 778 |
 
-499,500 pairs of the 1,000 most sold products. Shuffled baskets keep the size of every basket and the sales of every product; nothing goes together in them, so every friend there is false. Median of 20 shuffled data sets. In the shuffled baskets the pairs are together 0.998 to 1.000 times as often as this program expects (5 size classes of the expected number). These are all orders; the table of friends and strangers counts one half of them, so its numbers are about half as large.
+499,500 pairs of the 1,000 most sold products. Shuffled baskets keep the size of every basket and the sales of every product; nothing goes together in them, so every friend there is false. Median of 20 shuffled data sets. In the shuffled baskets the pairs are together 0.998 to 1.000 times as often as this program expects (5 size classes of the expected number). These are all orders. The table of friends and strangers counts one half of them, and with fewer orders fewer pairs can be told from luck, so it has fewer of both.
 
 ## The hidden shops
 
@@ -100,7 +100,7 @@ Each product was taken out of the baskets, the shops were found from one half of
 
 ## Friends and strangers
 
-| Kind of pair | Pairs | Expected 20 or more | Times expected | With the shops | Explained | One aisle | Similar pairs |
+| Kind of pair | Pairs | Expected 20 or more | Times expected | With the shops | Explained | One aisle | One aisle, similar pairs |
 | --- | --: | --: | --: | --: | --: | --: | --: |
 | Friends at first sight | 1,726 (1,680 to 1,770) | 578 (558 to 608) | 4.2 (4.1 to 4.4) | 2.6 (2.6 to 2.7) | 15% (14% to 15%) | 48.1% (46.6% to 49.6%) | 7.5% (7.1% to 7.7%) |
 | of these: still friends | 734 (722 to 745) | 184 (167 to 197) | 6.6 (6.5 to 7.7) | 5.2 (5.1 to 6.0) | 3% (3% to 4%) | 65.2% (64.0% to 66.4%) | 6.7% (6.0% to 7.1%) |
@@ -113,7 +113,7 @@ Each product was taken out of the baskets, the shops were found from one half of
 | of these: in between | 7 (5 to 10) | 6.5 (4 to 9) | 0.083 (0.059 to 0.11) | 0.12 (0.093 to 0.15) | 39% (28% to 46%) | 31.0% (12.5% to 40.0%) | 10.6% (2.5% to 21.1%) |
 | Rivals only seen with the shops known | 6.5 (4 to 11) | 5.5 (3 to 8) | 0.18 (0.14 to 0.23) | 0.14 (0.11 to 0.18) | -38% (-47% to -34%) | 95.5% (66.7% to 100.0%) | 8.2% (4.3% to 16.2%) |
 
-Shops from one half of the baskets, pairs counted in the other half: median of 10 runs, so the parts need not add up. Times expected: together divided by the expected number, typical (median) pair; With the shops: the same with the shops known. Explained: how much of the difference from chance is gone when the shops are known, typical pair; below 0 the shops make the pair even more remarkable. In between: the shops explain less than half, and what is left is no longer over twice (under a fifth of) the expected number, or could be luck. Similar pairs: random pairs with nearly the same expected number. The program never reads the aisles. Pairs of the 1,000 most sold products. Counted in missing baskets the shops explain 50% (49% to 51%) of what the strangers miss.
+Shops from one half of the baskets, pairs counted in the other half: median of 10 runs, so the parts need not add up. Times expected: together divided by the expected number, typical (median) pair; With the shops: the same with the shops known. Explained: how much of the difference from chance is gone when the shops are known, typical pair; below 0 the shops make the pair even more remarkable. In between: the shops explain less than half, and what is left is no longer over twice (under a fifth of) the expected number, or could be luck. Similar pairs are random pairs with nearly the same expected number. The program never reads the aisles. Pairs of the 1,000 most sold products. Counted in missing baskets the shops explain 50% (49% to 51%) of what the strangers miss.
 
 ## Rivals
 
@@ -169,23 +169,23 @@ The rules of my notebook (confidence 0.2, usual lift above 1) on all baskets, th
 | strong tastes | 20 of 50 | 5 of 50 | 76.5% (41.4% to 96.2%) | 85.2% (44.9% to 100.0%) | 10 (7 to 10) of 10 | 8.5 (6 to 10) of 10 | 2,242 (594 to 3,291), 2,942 (50 to 4,397) | 2,194 (1,306 to 2,798), 2,882 (1,861 to 3,517) |
 | 5,000 baskets | 41 of 50 | 0 of 50 | 92.4% (74.9% to 95.8%) | 99.9% (83.4% to 100.0%) | 10 (8 to 10) of 10 | 7 (3 to 10) of 10 | 3.5 (0 to 28), 7 (1 to 24) | 2 (0 to 11), 6.5 (1 to 24) |
 
-Made-up supermarkets with known shops; middle: three shops, half of the products own, 20,000 baskets. Each other setting changes one thing. Markets for each setting: 50. Shares and pairs: medians. The column for products of one shop only counts other baskets than the largest shop holds and is not to be compared with it.
+Made-up supermarkets with known shops; middle: three shops, half of the products own, 20,000 baskets. Each other setting changes one thing. 10% own: only a tenth of the products are sold in one shop only. Tastes: kinds of customers who buy some products more often than others do. The last column: the same counts when the program is told the true shops. Markets for each setting: 50. Shares and pairs: medians. The column for products of one shop only counts other baskets than the largest shop holds and is not to be compared with it.
 
 ## Other methods
 
-| Setting | never-together (told nothing) | Right number of shops | k-means | Topic model | Co-clustering | All in one shop |
-| --- | --: | --: | --: | --: | --: | --: |
-| middle | **91.7% (74.9% to 95.8%)** | 14 of 20 | 63.8% (37.5% to 94.2%) | **90.1% (52.4% to 94.2%)** | 87.4% (60.9% to 94.5%) | 50.3% |
-| 2 shops | **96.7% (95.5% to 98.1%)** | 20 of 20 | **94.9% (92.0% to 96.8%)** | **96.3% (94.7% to 97.5%)** | **96.4% (60.1% to 97.7%)** | 59.9% |
-| 5 shops | **68.3% (20.5% to 91.4%)** | 7 of 20 | 31.3% (26.0% to 83.8%) | 41.1% (28.9% to 89.1%) | 41.9% (20.7% to 76.3%) | 20.6% |
-| small third shop | **86.6% (84.3% to 88.4%)** | 0 of 20 | 65.5% (36.3% to 71.2%) | 68.3% (58.3% to 87.8%) | **85.9% (58.6% to 87.9%)** | 60.1% |
-| 10% own | 50.1% (49.1% to 51.4%) | 0 of 20 | 38.4% (34.7% to 50.6%) | 36.5% (34.5% to 39.0%) | 49.8% (40.3% to 51.4%) | 50.1% |
-| 20% own | 50.2% (49.1% to 51.4%) | 0 of 20 | 41.7% (35.5% to 45.6%) | 37.2% (34.7% to 41.2%) | 50.2% (40.3% to 56.6%) | 50.2% |
-| 30% own | **70.4% (49.1% to 74.3%)** | 0 of 20 | 41.6% (36.4% to 51.6%) | 43.1% (36.5% to 63.3%) | 51.0% (49.1% to 72.1%) | 50.2% |
-| no tastes | **92.4% (75.3% to 95.9%)** | 15 of 20 | 86.1% (77.8% to 94.8%) | **90.5% (51.9% to 94.4%)** | **91.3% (75.7% to 95.7%)** | 50.3% |
-| strong tastes | **72.7% (49.3% to 93.8%)** | 2 of 20 | 38.0% (36.2% to 39.2%) | 37.8% (36.7% to 63.0%) | 38.4% (36.6% to 50.9%) | 50.3% |
+| Setting | never-together (told nothing) | Right number of shops | Mixture, number by BIC (told nothing) | Right number of shops | Mixture | k-means | Topic model | Co-clustering | All in one shop |
+| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: |
+| middle | **91.7% (74.9% to 95.8%)** | 14 of 20 | **92.6% (75.2% to 95.8%)** | 14 of 20 | **93.1% (91.3% to 95.8%)** | 63.8% (37.5% to 94.2%) | 90.1% (52.4% to 94.2%) | 87.4% (60.9% to 94.5%) | 50.3% |
+| 2 shops | **96.7% (95.5% to 98.1%)** | 20 of 20 | **96.7% (95.5% to 98.1%)** | 20 of 20 | **96.7% (95.5% to 98.1%)** | **94.9% (92.0% to 96.8%)** | **96.3% (94.7% to 97.5%)** | **96.4% (60.1% to 97.7%)** | 59.9% |
+| 5 shops | **68.3% (20.5% to 91.4%)** | 7 of 20 | 36.7% (21.6% to 91.4%) | 1 of 20 | 54.7% (32.6% to 91.4%) | 31.3% (26.0% to 83.8%) | 41.1% (28.9% to 89.1%) | 41.9% (20.7% to 76.3%) | 20.6% |
+| small third shop | **86.6% (84.3% to 88.4%)** | 0 of 20 | **86.6% (70.5% to 88.4%)** | 1 of 20 | 70.9% (58.2% to 73.1%) | 65.5% (36.3% to 71.2%) | 68.3% (58.3% to 87.8%) | **85.9% (58.6% to 87.9%)** | 60.1% |
+| 10% own | 50.1% (49.1% to 51.4%) | 0 of 20 | 26.9% (26.3% to 44.9%) | 4 of 20 | 37.9% (35.8% to 40.8%) | 38.4% (34.7% to 50.6%) | 36.5% (34.5% to 39.0%) | 49.8% (40.3% to 51.4%) | 50.1% |
+| 20% own | 50.2% (49.1% to 51.4%) | 0 of 20 | 32.1% (26.0% to 42.3%) | 8 of 20 | 37.9% (35.2% to 40.4%) | 41.7% (35.5% to 45.6%) | 37.2% (34.7% to 41.2%) | 50.2% (40.3% to 56.6%) | 50.2% |
+| 30% own | **70.4% (49.1% to 74.3%)** | 0 of 20 | **70.9% (27.0% to 74.4%)** | 6 of 20 | 60.3% (35.9% to 62.9%) | 41.6% (36.4% to 51.6%) | 43.1% (36.5% to 63.3%) | 51.0% (49.1% to 72.1%) | 50.2% |
+| no tastes | **92.4% (75.3% to 95.9%)** | 15 of 20 | **92.9% (75.1% to 95.9%)** | 16 of 20 | **92.9% (90.6% to 95.9%)** | 86.1% (77.8% to 94.8%) | 90.5% (51.9% to 94.4%) | **91.3% (75.7% to 95.7%)** | 50.3% |
+| strong tastes | **72.7% (49.3% to 93.8%)** | 2 of 20 | 26.0% (25.7% to 31.7%) | 0 of 20 | 37.9% (36.9% to 39.4%) | 38.0% (36.2% to 39.2%) | 37.8% (36.7% to 63.0%) | 38.4% (36.6% to 50.9%) | 50.3% |
 
-Median share of baskets in the right shop, in made-up markets of 5,000 baskets. Markets for each setting: 20. All methods but never-together are told the number of shops. Each of the other three was tried in two variants; shown is the better one in this setting, which is a favour to them. Bold: every method within 2 points of the best of its row, if the best is at least 2 points above all in one shop. In 10% own, 20% own no method finds the shops.
+Median share of baskets in the right shop, in made-up markets of 5,000 baskets. Markets for each setting: 20. Only the first two methods have to find the number of shops, the others are told. Mixture: all groups fitted at once, the likeliest of 10 random starts. Number by BIC: the same for 1 to 8 groups, and the usual criterion chooses (Schwarz 1978). Each of the last three was tried in two variants; shown is the better one in this setting, which is a favour to them. Bold: every method within 2 points of the best of its row, if the best is at least 2 points above all in one shop. In 10% own, 20% own no method finds the shops.
 
 ## Where nothing is
 
@@ -245,6 +245,16 @@ A part of all real baskets to learn from, tried on a random half of the rest.
 | sensitive | 10 | 65,604 | 4 shops in 2 runs, 3 shops in 8 runs | 775 (386 to 804) | 19,038 (11,206 to 19,765) | 15 (0.1 to 16) | 628 (39 to 637) |
 
 Sensitive: a cut needs 5 own products on both sides and 5% of the judged ones, not 10 and 15%.
+
+## Without the organic products
+
+| Shop | Own products | Of these organic | Organic share of what it sells | Baskets left | In the same shop again | Its hidden own products in the same shop again |
+| --- | --: | --: | --: | --: | --: | --: |
+| Shop A | 544 | 209 | 40.1% | 77,696 | 96.5% | 99.0% |
+| Shop B | 447 | 4 | 8.4% | 38,267 | 93.6% | 94.2% |
+| Shop C | 8 | 0 | 23.8% | 12,603 | 94.9% | - |
+
+Every product with "organic" in its name was taken out of the baskets: 4,251 products, 29.3% of everything sold. Then the program found 3 shops. Baskets left: those that still hold something. The last column: what share of its sales a typical hidden own product has in the new shop that matches.
 
 ## What kind of baskets
 

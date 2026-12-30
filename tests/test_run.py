@@ -80,6 +80,7 @@ def test_the_command_line(tmp_path, capsys):
     }
     (tmp_path / "file").write_text("", encoding="utf-8")
     wrong["--data", str(tmp_path / "file")] = "there is no folder"
+    wrong["--out", str(tmp_path / "file")] = "is a file, not a folder"
     for argv, message in wrong.items():
         with pytest.raises(SystemExit) as stop:
             run.parse(list(argv))

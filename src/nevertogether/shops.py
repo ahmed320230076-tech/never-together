@@ -12,7 +12,9 @@ The sign of two shops is that each side sells products the other one (almost) ne
    to be judged.
 4. Cut each part again. The number of shops is never chosen.
 
-Three or more groups are never fitted from a random start: such a fit finds tastes, not shops.
+Three or more groups are never fitted at once. Where the shops are easy to find, such a fit does as
+well, if somebody says how many there are. But where customers have strong tastes it finds the
+tastes, not the shops (experiments/opponents.py: "mixture").
 A cut of baskets without any structure can still invent own products (the side of a basket is
 partly decided by the products it then "owns"). With baskets of 3 products or more the two rules
 of step 3 held it off in made-up baskets without shops; with smaller baskets they did not (with

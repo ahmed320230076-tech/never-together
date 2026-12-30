@@ -30,18 +30,22 @@ MARK = re.compile(r"(<!-- results:(\S+?) -->\n)(.*?)(<!-- /results -->)", re.DOT
 # The files that are not named like the experiment that writes them.
 OWNER = dict.fromkeys(("chance_sizes", "chance_pairs"), "chance")
 OWNER |= dict.fromkeys(("shop_sizes", "cuts", "agreement", "own_products"), "shops")
-OWNER |= dict.fromkeys(("shop_facts", "aisles", "hidden"), "shops")
+OWNER |= dict.fromkeys(("shop_facts", "aisles", "hidden", "organic"), "shops")
 OWNER |= dict.fromkeys(("named_pairs", "square", "square_products"), "friends")
 OWNER |= {"rules_named": "rules", "command": "speed"}
 WHY = {"rivals": "rivals", "different shops": "different shops"}
 WHY |= {"partly shops": "partly different shops", "friends": "friends with the shops known"}
 # Column of the opponents table: the methods of opponents.csv that count for it.
 METHODS = {
-    "never-together (told nothing)": ("never-together",),
+    "never-together": ("never-together",),
+    "Mixture, number by BIC": ("mixture, number by BIC",),
+    "Mixture": ("mixture",),
     "k-means": ("k-means", "k-means, rare products count more"),
     "Topic model": ("topic model", "topic model, one topic for a basket"),
     "Co-clustering": ("co-clustering", "co-clustering, rare products count more"),
 }
+# These two have to find the number of shops, the others are told.
+TOLD_NOTHING = ("never-together", "Mixture, number by BIC")
 # A method has found something when it is this far above "all in one shop", and one method is
 # clearly ahead of another when it is this far above it.
 CLEAR = 0.02
@@ -245,8 +249,8 @@ def chance_block(folder, full=False):
         f"there is false. Median of {count}.",
         f"In the shuffled baskets the pairs are together {min(close):.3f} to {max(close):.3f} "
         f"times as often as this program expects ({sizes} of the expected number).",
-        "These are all orders; the table of friends and strangers counts one half of them, so its "
-        "numbers are about half as large.",
+        "These are all orders. The table of friends and strangers counts one half of them, and "
+        "with fewer orders fewer pairs can be told from luck, so it has fewer of both.",
     )
 
 
@@ -360,6 +364,28 @@ def hidden_block(folder, full=False):
     return table(header, lines) + under(note, differs)
 
 
+def organic_table(folder, full=True):
+    """organic.csv: the shops found again without any organic product."""
+    letters = shop_letters(folder)
+    rows = sorted(read(folder, "organic"), key=lambda r: letters[r["shop"]])
+    lines = []
+    for r in rows:
+        cells = [f"Shop {letters[r['shop']]}", number(r["own"]), number(r["own_organic"])]
+        cells.append(middle(shares([r], "sold_organic", "sold"), percent))
+        cells += [number(r["baskets"]), middle(shares([r], "same", "baskets"), percent)]
+        lines.append([*cells, middle([r["own_again"]], percent)])
+    hidden, sold = (sum(column(rows, key)) for key in ("sold_organic", "sold"))
+    header = "Shop|Own products|Of these organic|Organic share of what it sells|Baskets left"
+    header += "|In the same shop again|Its hidden own products in the same shop again"
+    return table(header, lines) + under(
+        'Every product with "organic" in its name was taken out of the baskets: '
+        f"{number(rows[0]['hidden'])} products, {percent(hidden / sold)} of everything sold. Then "
+        f"the program found {runs(rows[0]['shops'], 'shop')}. Baskets left: those that still hold "
+        "something. The last column: what share of its sales a typical hidden own product has in "
+        "the new shop that matches."
+    )
+
+
 def cuts_block(folder, full=False):
     rows = where(read(folder, "cuts"), setting="halves", chosen=1)
     if not rows:
@@ -435,7 +461,7 @@ def friends_block(folder, full=False):
         else f"Counted in missing baskets the shops explain {gap} of what the strangers miss."
     )
     header = "Kind of pair|Pairs|" + "Expected 20 or more|" * full + "Times expected|With the shops"
-    return table(header + "|Explained|One aisle|Similar pairs", lines) + under(
+    return table(header + "|Explained|One aisle|One aisle, similar pairs", lines) + under(
         f"Shops from one half of the baskets, pairs counted in the other half: median of "
         f"{runs(len(directions), 'run')}, so the parts need not add up.",
         "Times expected: together divided by the expected number, typical (median) pair; With the "
@@ -443,7 +469,7 @@ def friends_block(folder, full=False):
         "is gone when the shops are known, typical pair; below 0 the shops make the pair even "
         "more remarkable. In between: the shops explain less than half, and what is left is no "
         "longer over twice (under a fifth of) the expected number, or could be luck. Similar "
-        "pairs: random pairs with nearly the same expected number. The program never reads the "
+        "pairs are random pairs with nearly the same expected number. The program never reads the "
         "aisles.",
         f"Pairs of the {constant('common', 'TOP'):,} most sold products.",
         counted,
@@ -516,7 +542,10 @@ def planted_block(folder, full=False):
     note += "holds and is not to be compared with it."
     return table(header, lines) + under(
         "Made-up supermarkets with known shops; middle: three shops, half of the products own, "
-        "20,000 baskets. Each other setting changes one thing.",
+        "20,000 baskets. Each other setting changes one thing. 10% own: only a tenth of the "
+        "products are sold in one shop only. Tastes: kinds of customers who buy some products more "
+        "often than others do.",
+        "The last column: the same counts when the program is told the true shops.",
         f"Markets for each setting: {counts}. Shares and pairs: medians.",
         note if full else "",
     )
@@ -539,31 +568,43 @@ def opponent_medians(folder):
     return found
 
 
+def as_good_as_the_best(median, best, one):
+    """Within CLEAR of the best, as the values are shown; and the best finds shops."""
+    near = round(best, 3) - round(median, 3) <= CLEAR + 1e-9
+    return best - one >= CLEAR - 1e-9 and near
+
+
 def opponents_block(folder, full=False):
     lines, none = [], []
-    ours = where(read(folder, "opponents"), method="never-together")
+    rows = read(folder, "opponents")
     for setting, (columns, one) in opponent_medians(folder).items():
         best = max(m for m, _ in columns.values())
-        clear = best - one >= CLEAR - 1e-9
-        if not clear:
-            none.append(setting)
-        cells = []
-        for median, values in columns.values():
+        cells, bold = [], 0
+        for name, (median, values) in columns.items():
+            good = as_good_as_the_best(median, best, one)
+            bold += good
             text = middle(values, percent, full)
-            # as the values are shown: within CLEAR of the best is as good as the best
-            near = round(best, 3) - round(median, 3) <= CLEAR + 1e-9
-            cells.append(f"**{text}**" if clear and near else text)
-        found = [r["right_number"] for r in where(ours, setting=setting)]
-        cells.insert(1, f"{sum(found)} of {len(found)}")  # beside never-together
+            cells.append(f"**{text}**" if good else text)
+            if name in TOLD_NOTHING:
+                here = where(rows, setting=setting, method=METHODS[name][0])
+                cells.append(f"{sum(column(here, 'right_number'))} of {len(here)}")
+        if not bold:
+            none.append(setting)
         lines.append([setting, *cells, percent(one)])
-    seeds = " or ".join(map(str, sorted({len(v) for v in grouped(ours, "setting").values()})))
-    first, *others = METHODS
-    header = "|".join(["Setting", first, "Right number of shops", *others, "All in one shop"])
-    return table(header, lines) + under(
+    ours = grouped(where(rows, method="never-together"), "setting").values()
+    seeds = " or ".join(map(str, sorted({len(v) for v in ours})))
+    header = "Setting"
+    for name in METHODS:
+        header += f"|{name}"
+        header += " (told nothing)|Right number of shops" if name in TOLD_NOTHING else ""
+    starts, most = constant("opponents", "STARTS"), constant("opponents", "MOST_GROUPS")
+    return table(header + "|All in one shop", lines) + under(
         f"Median share of baskets in the right shop, in made-up markets of "
-        f"{constant('opponents', 'BASKETS'):,} baskets. Markets for each setting: {seeds}. All "
-        "methods but never-together are told the number of shops.",
-        "Each of the other three was tried in two variants; shown is the better one in this "
+        f"{constant('opponents', 'BASKETS'):,} baskets. Markets for each setting: {seeds}. "
+        "Only the first two methods have to find the number of shops, the others are told.",
+        f"Mixture: all groups fitted at once, the likeliest of {starts} random starts. Number by "
+        f"BIC: the same for 1 to {most} groups, and the usual criterion chooses (Schwarz 1978).",
+        "Each of the last three was tried in two variants; shown is the better one in this "
         "setting, which is a favour to them.",
         f"Bold: every method within {100 * CLEAR:g} points of the best of its row, if the best is "
         f"at least {100 * CLEAR:g} points above all in one shop.",
@@ -772,6 +813,7 @@ EXTRA = {
     "Three finders, real baskets": REAL_FINDERS,
     "Less data": LESS_DATA,
     "A more sensitive rule": sensitive_table,
+    "Without the organic products": organic_table,
     "What kind of baskets": kinds_table,
     "Expected numbers, class by class": sizes_table,
     "Spread of the shuffled counts": spread_table,

@@ -23,6 +23,7 @@ from report import (
     CLEAR,
     PROJECT,
     ReportError,
+    as_good_as_the_best,
     friends_parts,
     opponent_medians,
     read,
@@ -370,8 +371,10 @@ def markets_figure(folder):
     for n, (setting, mine, other, _) in enumerate(rows):
         y = top + step * (n + 0.5)
         write(figure, 128, y, setting, ha="right")
-        write(figure, 712, y, f"{100 * mine:.1f}%", ha="right", weight="bold")
-        write(figure, 784, y, f"{100 * other:.1f}%", ha="right")
+        for x, share in ((712, mine), (784, other)):  # bold as in the table
+            good = as_good_as_the_best(share, max(mine, other), one[n])
+            weight = "bold" if good else "normal"
+            write(figure, x, y, f"{100 * share:.1f}%", ha="right", weight=weight)
     write(figure, 712, top - 10, "ours", ha="right", color=MUTED)
     write(figure, 784, top - 10, "best other", ha="right", color=MUTED)
     # The three marks are named above the first row, with a line to each.
@@ -386,8 +389,8 @@ def markets_figure(folder):
     write(figure, 395, height - 34, "baskets placed in the right shop", ha="center")
     baskets = importlib.import_module("opponents").BASKETS
     note = (
-        f"Medians over made-up markets of {baskets:,} baskets. The other methods are told the "
-        "number of shops; the better of two variants of each counts."
+        f"Medians, {baskets:,} baskets in each market. Bold: at most {100 * CLEAR:g} points behind "
+        "the best. All other methods but one are told the number of shops."
     )
     write(figure, 12, height - 13, note, color=MUTED)
     return figure

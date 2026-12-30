@@ -217,13 +217,15 @@ def _replacing(path):
     It is written beside it and then renamed; after an error or Ctrl+C it is removed, and what was
     at `path` before is still there.
     """
+    # "-sig" puts a mark in front; without it Excel shows names such as "Jalapeño" wrong.
+    options = {"newline": "", "encoding": "utf-8-sig"}
     if os.path.exists(path) and not os.path.isfile(path):  # a device such as NUL: nothing to rename
-        with open(path, "w", newline="", encoding="utf-8") as file:
+        with open(path, "w", **options) as file:
             yield file
         return
     target = os.path.realpath(path)  # through a link, not over it
-    part = f"{target}.{os.getpid()}.part"
-    file = open(part, "x", newline="", encoding="utf-8")  # "x": never over another file
+    part = os.path.join(os.path.dirname(target), f"nevertogether-{os.getpid()}.part")
+    file = open(part, "x", **options)  # "x": never over another file
     try:
         with file:
             yield file

@@ -1,5 +1,7 @@
 # Never together
 
+[![tests](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+
 In 131,209 grocery orders, bananas and the bag of organic bananas were bought together 28 times. By
 chance it would have been 2,942 times.
 
@@ -11,21 +13,23 @@ be on them. This project looks for what is missing, and asks why. There are two 
   would have been 121 times. One does not replace the other. It looks as if no shop sells both.
 
 The difference matters. If one rival is sold out, the other can take its place. A product from another
-shop cannot. But the orders do not say which shop they come from. The program finds the shops from the
-baskets alone, and then it can tell the two reasons apart.
+shop cannot. The orders come from Instacart, a service that shops for its customers in many grocery
+stores, and they do not say in which. So the program finds the shops from the baskets alone, and then
+it can tell the two reasons apart.
 
 What I found, for all pairs of the 1,000 best-selling products (of 39,123). The shops were learnt from
 one half of the orders, and the pairs were counted in the other half:
 
-1. **There are three hidden shops.** They have 59%, 31% and 10% of the orders. As a test I hid the single
-   bananas from the program, and looked for them afterwards: they are in 15% of the orders of the first
-   shop, in 17% of the second and in 0.2% of the third.
+1. **The orders fall into three groups that behave like shops.** They have 59%, 31% and 10% of the
+   orders. As a test I hid the product Banana (bananas sold one by one) from the program, and looked
+   for it afterwards: it is in 15% of the orders of the first shop, in 17% of the second, but only in
+   0.2% of the third.
 2. **Most pairs that avoid each other are sold in different shops.** 196 pairs are together less than a
    fifth as often as by chance. For 82% of them the shops explain more than half of the gap. The very
    largest gaps are rivals, though. Of all the baskets that are missing, the shops explain 50%.
 3. **The shops explain little of what is bought together.** 1,726 pairs look like friends: together more
    than twice as often as by chance. For 5% of them the shops explain more than half of it. I had
-   expected the opposite, and my first program even said so.
+   expected the opposite, and the first version of this program even said so.
 4. **The real rivals stay.** With the shops known, 36 pairs avoid each other inside a shop. 81% of them
    stand in one aisle, for example organic and other strawberries. For random pairs with the same
    expected number it is 14%. The program never reads the aisles.
@@ -33,8 +37,8 @@ one half of the orders, and the pairs were counted in the other half:
    more. The usual measure, the lift, still said "more often than by chance" for 69% of all pairs. This
    program says it for 46%.
 6. **It finds shops that I hid.** In 200 of 200 made-up supermarkets with one, two, three or five
-   shops the program found the right number. These were clear cases: half of the products were sold in
-   one shop only. With a tenth it did not find the shops.
+   shops the program found the right number. These were clear cases: 20,000 baskets, and half of the
+   products sold in one shop only. When only a tenth of the products were, it did not find the shops.
 
 ![Animation of the web page: a square of all pairs of products looks like noise, then blue blocks show the shops, then only the planted rivals and friends are left](web/demo.gif)
 
@@ -59,10 +63,15 @@ the products of one basket compete for its places (Hájek 1964). The formula sta
 **Finding the shops.** Two products that sell well and never meet are a trace of two shops. The program
 puts the baskets with the one on the left side and those with the other on the right side. All other
 baskets follow the products they hold, again and again, until there are two groups. It tries up to six
-such pairs and two random splits. A cut counts only if both sides have at least 10 *own products*,
-which means that 99% of their sales are on this side of the cut, and if these are at least 15% of all
-products that sell enough to be judged. Then both sides are cut again, until no cut is good enough. So
-nobody has to say how many shops there are. The 3,000 best-selling products are used for this.
+such pairs and two random splits. A cut counts only if each side has at least 10 *own products*, which
+means that 99% of their sales are on this side of the cut, and if both sides together have at least 15%
+of all products that sell enough to be judged. Then both sides are cut again, until no cut is good
+enough. So nobody has to say how many shops there are. The 3,000 best-selling products are used for
+this.
+
+At the end the own products are counted anew, now against all other shops together. So a shop can have
+fewer than 10. The smallest shop below was cut off from the second one with 40 own products, but most
+of these are sold in the first one, too, and 8 are left.
 
 ![The same 60 products twice: in random order the square of their pairs looks like noise, sorted by shop it falls into blocks](results/figures/story.png)
 
@@ -80,7 +89,7 @@ up. A basket that could come from two shops counts in both, by its share. Now ev
 | rivals | together less than a fifth as often as expected inside their shops |
 | same shop | looked like friends at first sight, but the shops explain more than half of it |
 | different shops | seemed to avoid each other, but the shops explain more than half of it |
-| partly shops | looked like one or the other, and is no longer sure, but the shops explain less than half |
+| in between | looked like one or the other, and is no longer sure, but the shops explain less than half (`partly shops` in the file `pairs.csv`) |
 | neither | all others, which is nearly every pair |
 
 A friend or a rival must also be more than luck: the chance to see even one false one among all pairs is
@@ -130,7 +139,7 @@ nothing goes together any more. Every basket keeps its size and every product it
 | Usual lift | 69.4% | 10 | 0 | 57.6% | 9,673 | 308 |
 | This program | 46.1% | 0 | 0 | 42.9% | 3,789 | 778 |
 
-499,500 pairs of the 1,000 most sold products. Shuffled baskets keep the size of every basket and the sales of every product; nothing goes together in them, so every friend there is false. Median of 20 shuffled data sets. In the shuffled baskets the pairs are together 0.998 to 1.000 times as often as this program expects (5 size classes of the expected number). These are all orders; the table of friends and strangers counts one half of them, so its numbers are about half as large.
+499,500 pairs of the 1,000 most sold products. Shuffled baskets keep the size of every basket and the sales of every product; nothing goes together in them, so every friend there is false. Median of 20 shuffled data sets. In the shuffled baskets the pairs are together 0.998 to 1.000 times as often as this program expects (5 size classes of the expected number). These are all orders. The table of friends and strangers counts one half of them, and with fewer orders fewer pairs can be told from luck, so it has fewer of both.
 <!-- /results -->
 
 In the shuffled baskets this program's expected numbers are right to 0.2%. The lift (Brin et al. 1997)
@@ -179,9 +188,14 @@ its orders are small: typically 4 products, against 9 and 10 in the other shops.
 best-sellers that I hid are in under 0.1% of its orders, and the program could not know that. It looks
 like a shop with a small choice: it has bags of organic bananas, but hardly any single ones.
 
-**Or are these kinds of customers?** Shop A looks more organic than Shop B. But both have products of
-their own in 71 of the 131 aisles. And in made-up supermarkets with one shop and strong tastes the program
-never saw a second shop.
+**Or are these kinds of customers?** This is the strongest doubt. Of what Shop A sells, 40% is organic, of
+what Shop B sells 8%. So I took all 4,251 organic products out of the baskets and started again. The
+program found three shops again, and 96% of the baskets that still held something were in the same shop as
+before ([table](results/summary.md)). Both shops also have products of their own in 71 of the 131 aisles.
+And in made-up supermarkets with one shop and strong tastes the program never saw a second shop.
+
+This is no proof. With several shops and strong tastes it sometimes saw too many, so another kind of
+customer could still hide behind a shop.
 
 With fewer orders it finds fewer shops: two from a tenth of the orders, one from a twentieth.
 
@@ -210,7 +224,7 @@ more than 4 products of its own.
 ### Why pairs stand out
 
 <!-- results:friends -->
-| Kind of pair | Pairs | Times expected | With the shops | Explained | One aisle | Similar pairs |
+| Kind of pair | Pairs | Times expected | With the shops | Explained | One aisle | One aisle, similar pairs |
 | --- | --: | --: | --: | --: | --: | --: |
 | Friends at first sight | 1,726 | 4.2 | 2.6 | 15% | 48.1% | 7.5% |
 | of these: still friends | 734 | 6.6 | 5.2 | 3% | 65.2% | 6.7% |
@@ -223,7 +237,7 @@ more than 4 products of its own.
 | of these: in between | 7 | 0.083 | 0.12 | 39% | 31.0% | 10.6% |
 | Rivals only seen with the shops known | 6.5 | 0.18 | 0.14 | -38% | 95.5% | 8.2% |
 
-Shops from one half of the baskets, pairs counted in the other half: median of 10 runs, so the parts need not add up. Times expected: together divided by the expected number, typical (median) pair; With the shops: the same with the shops known. Explained: how much of the difference from chance is gone when the shops are known, typical pair; below 0 the shops make the pair even more remarkable. In between: the shops explain less than half, and what is left is no longer over twice (under a fifth of) the expected number, or could be luck. Similar pairs: random pairs with nearly the same expected number. The program never reads the aisles. Pairs of the 1,000 most sold products. Counted in missing baskets the shops explain 50% of what the strangers miss.
+Shops from one half of the baskets, pairs counted in the other half: median of 10 runs, so the parts need not add up. Times expected: together divided by the expected number, typical (median) pair; With the shops: the same with the shops known. Explained: how much of the difference from chance is gone when the shops are known, typical pair; below 0 the shops make the pair even more remarkable. In between: the shops explain less than half, and what is left is no longer over twice (under a fifth of) the expected number, or could be luck. Similar pairs are random pairs with nearly the same expected number. The program never reads the aisles. Pairs of the 1,000 most sold products. Counted in missing baskets the shops explain 50% of what the strangers miss.
 <!-- /results -->
 
 ![Two bars. Friends at first sight: 42% are still friends, 52% in between, 5% mostly the same shop. Strangers at first sight: 14% are rivals, 4% in between, 82% mostly different shops](results/figures/friends.png)
@@ -271,6 +285,9 @@ been 106 times.
 
 ### The rules of my notebook
 
+The notebook that this project started from ([more below](#what-changed-from-my-notebook)) lists rules of
+the kind "whoever buys this often buys that as well". Do they only show what one shop sells?
+
 <!-- results:rules -->
 | Support | Rules | Still a rule inside their shop | Only the same shop |
 | --- | --: | --: | --: |
@@ -300,13 +317,14 @@ best-sellers do.
 | strong tastes | 20 of 50 | 5 of 50 | 76.5% | 10 of 10 | 8.5 of 10 | 2,242, 2,942 | 2,194, 2,882 |
 | 5,000 baskets | 41 of 50 | 0 of 50 | 92.4% | 10 of 10 | 7 of 10 | 3.5, 7 | 2, 6.5 |
 
-Made-up supermarkets with known shops; middle: three shops, half of the products own, 20,000 baskets. Each other setting changes one thing. Markets for each setting: 50. Shares and pairs: medians.
+Made-up supermarkets with known shops; middle: three shops, half of the products own, 20,000 baskets. Each other setting changes one thing. 10% own: only a tenth of the products are sold in one shop only. Tastes: kinds of customers who buy some products more often than others do. The last column: the same counts when the program is told the true shops. Markets for each setting: 50. Shares and pairs: medians.
 <!-- /results -->
 
-With half of the products sold in one shop only, the program always finds one, two, three or five
-shops. It also finds all 2,000 planted rivals and 1,920 of the 2,000 planted friends. The other pairs
-that it calls rivals or friends are mostly no mistakes: tastes make pairs that meet rarely or often,
-and with the true shops known there are about as many. Without tastes there are none.
+In the four clear settings (one, two, three or five shops, half of the products sold in one shop only,
+20,000 baskets) the program always finds the right number of shops. It also finds all 2,000 planted
+rivals and 1,920 of the 2,000 planted friends. The other pairs that it calls rivals or friends are
+mostly no mistakes there: tastes make pairs that meet rarely or often, and with the true shops known
+there are about as many. Without tastes there are none.
 
 Four things make the shops hard to find. If few products belong to one shop only, the shops look
 alike: with 30% the program misses a shop in 41 of 50 markets, with 10% it always sees one shop only. A
@@ -314,29 +332,41 @@ third shop with a tenth of the baskets is missed in 21 of 50. With 5,000 baskets
 is missed in 9 of 50. And customers with strong tastes look like shops of their own: there it found too
 few shops in 25 of 50 markets, and too many in 5.
 
+A missed shop also spoils the list of rivals: products that are only sold in different shops then pass
+as rivals. With 20% own products the program calls 52 other pairs rivals, and only 20 with the true
+shops known.
+
 ### Other methods
 
 <!-- results:opponents -->
-| Setting | never-together (told nothing) | Right number of shops | k-means | Topic model | Co-clustering | All in one shop |
-| --- | --: | --: | --: | --: | --: | --: |
-| middle | **91.7%** | 14 of 20 | 63.8% | **90.1%** | 87.4% | 50.3% |
-| 2 shops | **96.7%** | 20 of 20 | **94.9%** | **96.3%** | **96.4%** | 59.9% |
-| 5 shops | **68.3%** | 7 of 20 | 31.3% | 41.1% | 41.9% | 20.6% |
-| small third shop | **86.6%** | 0 of 20 | 65.5% | 68.3% | **85.9%** | 60.1% |
-| 10% own | 50.1% | 0 of 20 | 38.4% | 36.5% | 49.8% | 50.1% |
-| 20% own | 50.2% | 0 of 20 | 41.7% | 37.2% | 50.2% | 50.2% |
-| 30% own | **70.4%** | 0 of 20 | 41.6% | 43.1% | 51.0% | 50.2% |
-| no tastes | **92.4%** | 15 of 20 | 86.1% | **90.5%** | **91.3%** | 50.3% |
-| strong tastes | **72.7%** | 2 of 20 | 38.0% | 37.8% | 38.4% | 50.3% |
+| Setting | never-together (told nothing) | Right number of shops | Mixture, number by BIC (told nothing) | Right number of shops | Mixture | k-means | Topic model | Co-clustering | All in one shop |
+| --- | --: | --: | --: | --: | --: | --: | --: | --: | --: |
+| middle | **91.7%** | 14 of 20 | **92.6%** | 14 of 20 | **93.1%** | 63.8% | 90.1% | 87.4% | 50.3% |
+| 2 shops | **96.7%** | 20 of 20 | **96.7%** | 20 of 20 | **96.7%** | **94.9%** | **96.3%** | **96.4%** | 59.9% |
+| 5 shops | **68.3%** | 7 of 20 | 36.7% | 1 of 20 | 54.7% | 31.3% | 41.1% | 41.9% | 20.6% |
+| small third shop | **86.6%** | 0 of 20 | **86.6%** | 1 of 20 | 70.9% | 65.5% | 68.3% | **85.9%** | 60.1% |
+| 10% own | 50.1% | 0 of 20 | 26.9% | 4 of 20 | 37.9% | 38.4% | 36.5% | 49.8% | 50.1% |
+| 20% own | 50.2% | 0 of 20 | 32.1% | 8 of 20 | 37.9% | 41.7% | 37.2% | 50.2% | 50.2% |
+| 30% own | **70.4%** | 0 of 20 | **70.9%** | 6 of 20 | 60.3% | 41.6% | 43.1% | 51.0% | 50.2% |
+| no tastes | **92.4%** | 15 of 20 | **92.9%** | 16 of 20 | **92.9%** | 86.1% | 90.5% | **91.3%** | 50.3% |
+| strong tastes | **72.7%** | 2 of 20 | 26.0% | 0 of 20 | 37.9% | 38.0% | 37.8% | 38.4% | 50.3% |
 
-Median share of baskets in the right shop, in made-up markets of 5,000 baskets. Markets for each setting: 20. All methods but never-together are told the number of shops. Each of the other three was tried in two variants; shown is the better one in this setting, which is a favour to them. Bold: every method within 2 points of the best of its row, if the best is at least 2 points above all in one shop. In 10% own, 20% own no method finds the shops.
+Median share of baskets in the right shop, in made-up markets of 5,000 baskets. Markets for each setting: 20. Only the first two methods have to find the number of shops, the others are told. Mixture: all groups fitted at once, the likeliest of 10 random starts. Number by BIC: the same for 1 to 8 groups, and the usual criterion chooses (Schwarz 1978). Each of the last three was tried in two variants; shown is the better one in this setting, which is a favour to them. Bold: every method within 2 points of the best of its row, if the best is at least 2 points above all in one shop. In 10% own, 20% own no method finds the shops.
 <!-- /results -->
 
-![Baskets placed in the right shop in nine kinds of made-up markets: never-together is over two points ahead of the best other method in three, about equal in four, and in two no method finds the shops](results/figures/markets.png)
+![Baskets placed in the right shop in nine kinds of made-up markets: never-together is over two points ahead of the best other method in two, about equal in five, and in two no method finds the shops](results/figures/markets.png)
 
-The others are told how many shops there are, this program has to find out. Still it is never behind. The
-gap is large where the shops are hard to find: with five shops (68% against 42%), when only 30% of the
-products belong to one shop (70% against 51%) and with strong tastes (73% against 38%).
+Its closest relative is the plain *mixture*. It uses the same formulas, but it fits all shops at once and
+never asks whether a product is sold in one shop only. Where the shops are easy to find, it is as good as
+my program. With five shops it falls behind (55% against 68%), and with strong tastes far behind (38%
+against 73%): there it finds the tastes, not the shops.
+
+Somebody has to tell the mixture how many shops there are, though. If it chooses the number itself, with
+the usual criterion (BIC), it is right about as often as my program in the easy settings. With strong
+tastes it always sees four to seven shops instead of three.
+
+So the lead of my program is clear in two of the nine settings only. In five it is about equal to the best
+other method, and in two no method finds the shops.
 
 Its weak spot is few orders. These markets have only 5,000 each. In the middle setting the program finds
 all three shops in 14 of 20 markets, and with five shops it finds all in 7 of 20. When it misses one, it
@@ -374,7 +404,8 @@ nevertogether orders.csv --basket order_id --product product_id --names products
 nevertogether demo --seed 1     # a made-up supermarket, nothing else is needed
 ```
 
-The file needs one line for each product in a basket. The command judges all pairs of the 1,000
+The file needs one line for each product in a basket. The file with the names needs a column titled like
+the one of the products, and one called `product_name`. The command judges all pairs of the 1,000
 best-selling products (`--top` changes that). It prints the shops and the clearest pairs, and writes
 every pair that stands out, with its kind, to `pairs.csv`. The 131,209 orders take about 15 seconds on a
 laptop with 8 GB of memory. The end of the demo, where the truth is known:
@@ -435,16 +466,20 @@ the Python program, and every number on this page with the files in `results/`.
 
 ## What I learned
 
-- **Count what is explained, not what falls below a limit.** My first program said that most friends
-  are friends only because they are sold in the same shop: with the shops known, they fell below the
-  limit. But most of them fell only a little. Measured, the shops explain 15% of a typical friendship.
+- **Count what is explained, not what falls below a limit.** The first version of the program said that
+  most friends are friends only because they are sold in the same shop: with the shops known, they fell
+  below the limit. But most of them fell only a little. Measured, the shops explain 15% of a typical
+  friendship.
 - **Check what "by chance" gives.** My first formula was about 6% too high. It looked right, and only
   the shuffled baskets showed it.
 - **Learn from one half, count in the other.** A pair of products can help to make a shop. If it is
   then judged with that same shop, it explains itself.
 - **Hide something, then look for it.** The third shop looked doubtful: few orders, small baskets, eight
-  products of its own. Products that the program had never seen settled it.
-- **Give the other methods a fair start.** They are told how many shops there are. This program is not.
+  products of its own. Products that the program had never seen showed that it is a real group and no
+  accident of the method.
+- **Look for the closest rival, not for the easy ones.** At first I compared the program with three
+  standard methods only, and it was never behind. The plain mixture, its closest relative, was missing.
+  With it most of the lead was gone.
 
 ## Limitations
 
@@ -454,7 +489,8 @@ the Python program, and every number on this page with the files in `results/`.
 - Shops that sell nearly the same things, or have few baskets, are missed.
 - One product under two names looks like a pair of rivals.
 - Not every pair of rivals is a choice between two things. Organic baby spinach and a trail mix are
-  rivals for the program (5 times together, 42 expected), but they may just be two different errands.
+  rivals for the program (5 times together, 42 expected with the shops known), but they may just be two
+  different errands.
 - The command finds the shops and judges the pairs with the same baskets. So do the lists of single pairs
   and the rules on this page. The table of friends and strangers and the tests of the shops do not: they
   learn from one half of the orders and count in the other.
@@ -484,6 +520,8 @@ the Python program, and every number on this page with the files in `results/`.
 - Savasere, A., Omiecinski, E., Navathe, S. (1998). Mining for strong negative associations in a large
   database of customer transactions. *ICDE*.
   [doi:10.1109/ICDE.1998.655812](https://doi.org/10.1109/ICDE.1998.655812)
+- Schwarz, G. (1978). Estimating the dimension of a model. *Annals of Statistics* 6.
+  [doi:10.1214/aos/1176344136](https://doi.org/10.1214/aos/1176344136) (the criterion BIC)
 - Strona, G., Nappo, D., Boccacci, F., Fattorini, S., San-Miguel-Ayanz, J. (2014). A fast and unbiased
   procedure to randomize ecological binary matrices with fixed row and column totals. *Nature
   Communications* 5. [doi:10.1038/ncomms5114](https://doi.org/10.1038/ncomms5114) (how the baskets are

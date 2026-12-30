@@ -109,13 +109,14 @@ def test_the_rows_of_the_quick_run(quick):
     assert one["other_rivals"] == one["other_rivals_true"]
 
     rows = read_rows(quick, "opponents")
-    assert len(rows) == 2 * 7 and {r["true_shops"] for r in rows} == {"3"}
-    assert [r["method"] for r in rows[:7]] == [r["method"] for r in rows[7:]]
-    assert rows[6]["method"] == "never-together"
+    assert len(rows) == 2 * 9 and {r["true_shops"] for r in rows} == {"3"}
+    assert [r["method"] for r in rows[:9]] == [r["method"] for r in rows[9:]]
+    finders = ("mixture, number by BIC", "never-together")
+    assert tuple(r["method"] for r in rows[7:9]) == finders
     assert all(0 < float(r["right"]) <= 1 and 0 < float(r["right_own"]) <= 1 for r in rows)
-    for row in rows:  # only never-together is not told the number of shops
-        assert (row["right_number"] in ("0", "1")) == (row["method"] == "never-together")
-        assert (row["right_number"] == "") == (row["method"] != "never-together")
+    for row in rows:  # these two are not told the number of shops
+        assert (row["right_number"] in ("0", "1")) == (row["method"] in finders)
+        assert (row["right_number"] == "") == (row["method"] not in finders)
 
     for row in read_rows(quick, "null"):
         if row["setting"] == "three shops, no tastes":  # all that is found there is invented
@@ -203,7 +204,8 @@ def test_every_method_sorts_every_basket():
     B, kept = opponents.cleaned(data.B, truth)
     out = list(opponents.methods(B, 3, 2))
     sorted_ = {name: label for name, label, _ in out}
-    assert [found for _, _, found in out][:-1] == [None] * 6
+    assert [found for _, _, found in out][:-2] == [None] * 7
+    assert out[-2][2] == len(np.unique(out[-2][1])) or out[-2][2] <= 8
     assert out[-1][2] == len(find_shops(B).shares)
     assert list(sorted_) == [
         "k-means",
@@ -212,6 +214,8 @@ def test_every_method_sorts_every_basket():
         "topic model, one topic for a basket",
         "co-clustering",
         "co-clustering, rare products count more",
+        "mixture",
+        "mixture, number by BIC",
         "never-together",
     ]
     for label in sorted_.values():
@@ -223,6 +227,36 @@ def test_the_other_methods_get_a_fair_start():
     B, truth = opponents.cleaned(data.B, truth)
     # on an easy market k-means is right, which it is only with the baskets scaled a second time
     assert planted.right_shares(B, opponents.kmeans(B, 2), truth)[0] > 0.9
+
+
+def test_the_plain_mixture_finds_easy_shops_and_their_number():
+    data, truth = market(1000, 3000, 200, shops=(0.5, 0.3, 0.2), own=0.5, strength=0.0)
+    B, truth = opponents.cleaned(data.B, truth)
+    likely, label = opponents.plain_mixture(B, 3)
+    assert planted.right_shares(B, label, truth)[0] > 0.85
+    # more starts can only be likelier, and more groups fit better
+    assert likely >= opponents.plain_mixture(B, 3, 1)[0]
+    assert likely > opponents.plain_mixture(B, 2)[0]
+    label, groups = opponents.mixture_by_bic(B)
+    assert groups == 3 and planted.right_shares(B, label, truth)[0] > 0.85
+
+
+def test_the_likelihood_of_a_mixture_by_hand():
+    B = matrix([0, 0, 1], [0, 1, 1], (2, 2))  # {0, 1} and {1}
+    theta, shares = np.array([[0.5, 0.5], [0.1, 0.9]]), np.array([0.4, 0.6])
+    first = 0.4 * 0.5 * 0.5 + 0.6 * 0.1 * 0.9
+    second = 0.4 * 0.5 + 0.6 * 0.9
+    likely = opponents.log_likelihood(B, theta, shares)
+    assert likely == pytest.approx(np.log(first) + np.log(second))
+
+
+def test_bic_charges_every_group_for_its_free_numbers(monkeypatch):
+    B = matrix(range(100), [0] * 100, (100, 11))
+    # one more group costs (10 + 1) ln 100 = 50.7, and 2 log-likelihood pays for it
+    for gain, wanted in ((25, 1), (26, 8)):
+        fit = lambda B, groups, starts, gain=gain: (gain * groups, groups)  # noqa: E731
+        monkeypatch.setattr(opponents, "plain_mixture", fit)
+        assert opponents.mixture_by_bic(B) == (wanted, wanted)
 
 
 def test_the_topic_model_has_up_to_100_passes_and_stops_when_settled(monkeypatch):

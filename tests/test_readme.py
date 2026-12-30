@@ -39,6 +39,12 @@ def source(file):
     return (ROOT / file).read_text(encoding="utf-8")
 
 
+def linked_file(target):
+    """What a link of the README leads to. The badge leads to a page on GitHub, made from a file."""
+    name = target.removeprefix("../../actions/workflows/").removesuffix("/badge.svg")
+    return ROOT / (target if name == target else f".github/workflows/{name}")
+
+
 @cache
 def table(name):
     return report.read(RESULTS, name)
@@ -118,10 +124,11 @@ def opening():
     yield ("for all pairs of the {} best-selling products (of {}).", f"{common.TOP:,}", PRODUCTS)
     shares = sorted(report.column(rows("shop_sizes", setting="all"), "share"), reverse=True)
     assert {r["shops"] for r in rows("shops", setting="halves")} == {len(shares)}
-    yield ("**There are {} hidden shops.** They have {}%, {}% and {}% of the orders.",
+    yield ("**The orders fall into {} groups that behave like shops.** They have {}%, {}% and {}% "
+           "of the orders.",
            WORDS[len(shares)], *map(percent, shares))
     first, second, third = held("Banana")
-    yield ("they are in {}% of the orders of the first shop, in {}% of the second and in {}% of "
+    yield ("it is in {}% of the orders of the first shop, in {}% of the second, but only in {}% of "
            "the third.", percent(first), percent(second), f"{100 * third:.1f}")
     assert (pairs.FRIEND, pairs.STRANGER, pairs.MOSTLY) == (2, 1 / 5, 1 / 2)
     apart = of_figure(figures.STRANGERS)
@@ -147,23 +154,32 @@ def opening():
     yield ("The usual measure, the lift, still said \"more often than by chance\" for {}% of all "
            "pairs. This program says it for {}%.", usual, fair)
     assert planted.MIDDLE["own"] == 1 / 2
+    assert not any({"own", "baskets"} & set(planted.SETTINGS[name]) for name in CLEAR_MARKETS)
     yield ("In {} of {} made-up supermarkets with one, two, three or five shops the program found "
-           "the right number. These were clear cases: half of the products were sold in one shop "
-           "only.", sum(map(right_number, CLEAR_MARKETS)), len(CLEAR_MARKETS) * planted.SEEDS)
+           "the right number. These were clear cases: {} baskets, and half of the products sold in "
+           "one shop only.", sum(map(right_number, CLEAR_MARKETS)),
+           len(CLEAR_MARKETS) * planted.SEEDS, f"{planted.MIDDLE['baskets']:,}")
     assert planted.SETTINGS["10% own"] == {"own": 1 / 10}
     assert {r["shops"] for r in markets("10% own")} == {1}
-    yield ("With a tenth it did not find the shops.",)
+    yield ("When only a tenth of the products were, it did not find the shops.",)
 
 
 def how_it_works():
     take = shops.start_pairs.__defaults__[1]
     yield ("It tries up to {} such pairs and {} random splits.", WORDS[take],
            WORDS[shops.RANDOM_STARTS])
-    yield ("A cut counts only if both sides have at least {} *own products*, which means that {}% "
-           "of their sales are on this side of the cut, and if these are at least {}% of all "
-           "products that sell enough to be judged.", shops.FEWEST_OWN,
+    yield ("A cut counts only if each side has at least {} *own products*, which means that {}% "
+           "of their sales are on this side of the cut, and if both sides together have at least "
+           "{}% of all products that sell enough to be judged.", shops.FEWEST_OWN,
            percent(shops.own_products.__defaults__[0]), percent(shops.OWN_SHARE))
     yield "The {} best-selling products are used for this.", f"{shops.MOST_PRODUCTS:,}"
+    cuts = rows("cuts", setting="all", chosen=1, accepted=1)
+    (last,) = [r for r in cuts if len(r["path"]) == len(cuts) - 1]
+    of_cut, left = min(last["own_0"], last["own_1"]), rows("shop_facts", shop=2)[0]["own"]
+    assert left < shops.FEWEST_OWN and left < of_cut / 2  # "most of these"
+    yield ("So a shop can have fewer than {}. The smallest shop below was cut off from the second "
+           "one with {} own products, but most of these are sold in the first one, too, and {} are "
+           "left.", shops.FEWEST_OWN, of_cut, left)
     yield ("the chance to see even one false one among all pairs is kept at about {}%.",
            percent(pairs.RISK))
 
@@ -235,8 +251,17 @@ def new_orders_and_hidden_products():
     assert held("Bag of Organic Bananas")[2] > 0.1 and held("Banana")[2] < 0.005
     judged = {r["aisle"] for r in table("aisles") if r["judged"]}
     first, second = ({r["aisle"] for r in rows("aisles", shop=k) if r["own"]} for k in (0, 1))
-    yield ("But both have products of their own in {} of the {} aisles.",
+    yield ("Both shops also have products of their own in {} of the {} aisles.",
            len(judged & first & second), len(judged))
+    letter, again = report.shop_letters(RESULTS), rows("organic")
+    organic = {letter[r["shop"]]: percent(r["sold_organic"] / r["sold"]) for r in again}
+    (hidden,), (found,) = ({r[key] for r in again} for key in ("hidden", "shops"))
+    yield ("Of what Shop A sells, {}% is organic, of what Shop B sells {}%. So I took all {} "
+           "organic products out of the baskets and started again. The program found {} shops "
+           "again, and {}% of the baskets that still held something were in the same shop as "
+           "before", organic["A"],
+           organic["B"], f"{hidden:,}", WORDS[found],
+           percent(sum(r["same"] for r in again) / sum(r["baskets"] for r in again)))
     assert {r["shops"] for r in rows("null", setting="one shop, strong tastes")} == {1}
 
 
@@ -327,9 +352,10 @@ def made_up_markets():
         for name in CLEAR_MARKETS:
             ours, known = (median(markets(name), f"other_{kind}{end}") for end in ("", "_true"))
             assert abs(ours - known) < 0.05 * known + 1
-    yield ("With half of the products sold in one shop only, the program always finds one, two, "
-           "three or five shops. It also finds all {} planted rivals and {} of the {} planted "
-           "friends.", *found[1:])
+    yield ("In the four clear settings (one, two, three or five shops, half of the products sold "
+           "in one shop only, {} baskets) the program always finds the right number of shops. It "
+           "also finds all {} planted rivals and {} of the {} planted friends.",
+           f"{planted.MIDDLE['baskets']:,}", *found[1:])
     assert found[0] == found[1]
     fewer = {name: sum(r["shops"] < r["true_shops"] for r in markets(name))
              for name in planted.SETTINGS}
@@ -347,6 +373,14 @@ def made_up_markets():
            fewer["strong tastes"], len(strong), sum(r["shops"] > r["true_shops"] for r in strong))
     others = [r for name in planted.SETTINGS if name != "strong tastes" for r in markets(name)]
     assert not any(r["shops"] > r["true_shops"] for r in others)
+    assert planted.SETTINGS["20% own"] == {"own": 20 / 100}
+    yield ("With {}% own products the program calls {} other pairs rivals, and only {} with the "
+           "true shops known.", 20, *(f"{median(markets('20% own'), key):.0f}"
+                                      for key in ("other_rivals", "other_rivals_true")))
+
+
+def planted_shops(setting):
+    return len(planted.parameters(setting, False)["shops"])
 
 
 def other_methods():
@@ -359,18 +393,28 @@ def other_methods():
            "over two points ahead of the best other method in {}, about equal in {}, and in {} no "
            "method finds the shops]", *counts)
     assert CLEAR == 2 / 100
-    shown = {s: [percent(share) for share in (ours, best)] for s, ours, best, _ in found}
-    hard = ("5 shops", "30% own", "strong tastes")
-    lead = {s: ours - best for s, ours, best, _ in found}
-    assert set(hard) <= set(ahead) and min(lead[s] for s in hard) > 0.1
-    assert max(lead[s] for s in lead if s not in hard) < 0.04
-    yield ("The gap is large where the shops are hard to find: with five shops ({}% against {}%), "
-           "when only {}% of the products belong to one shop ({}% against {}%) and with strong "
-           "tastes ({}% against {}%).", *shown[hard[0]], 30, *shown[hard[1]], *shown[hard[2]])
-    assert all(ours >= best for _, ours, best, _ in found)  # "never behind"
+    medians = report.opponent_medians(RESULTS)
+    mixture, mine = ({s: columns[name][0] for s, (columns, _) in medians.items()}
+                     for name in ("Mixture", "never-together"))
+    easy, hard = ("middle", "2 shops", "no tastes"), ("5 shops", "strong tastes")
+    assert all(abs(mixture[s] - mine[s]) <= CLEAR for s in easy)
+    assert ahead == list(hard)
+    yield ("With five shops it falls behind ({}% against {}%), and with strong tastes far behind "
+           "({}% against {}%)", *(percent(x[s]) for s in hard for x in (mixture, mine)))
+    assert mixture["strong tastes"] < medians["strong tastes"][1]  # worse than one shop for all
+    right = [[sum(r["right_number"] for r in rows("opponents", setting=s, method=m)) for s in easy]
+             for m in ("mixture, number by BIC", "never-together")]
+    assert all(abs(theirs - ours) <= 1 for theirs, ours in zip(*right))  # "about as often"
+    seen = {r["shops"] for r in rows("opponents", setting="strong tastes",
+                                     method="mixture, number by BIC")}
+    yield ("With strong tastes it always sees {} to {} shops instead of {}.", WORDS[min(seen)],
+           WORDS[max(seen)], WORDS[planted_shops("strong tastes")])
+    yield ("So the lead of my program is clear in {} of the {} settings only. In {} it is about "
+           "equal to the best other method, and in {} no method finds the shops.",
+           *(WORDS[n] for n in (len(ahead), len(found), len(equal), none)))
     yield "These markets have only {} each.", f"{opponents.BASKETS:,}"
-    ours = {s: rows("opponents", setting=s, method="never-together") for s in shown}
-    exact = {s: sum(r["right_number"] for r in ours[s]) for s in shown}
+    ours = {s: rows("opponents", setting=s, method="never-together") for s in mine}
+    exact = {s: sum(r["right_number"] for r in ours[s]) for s in mine}
     assert not any(r["shops"] > r["true_shops"] for s in ("middle", "5 shops") for r in ours[s])
     assert {r["true_shops"] for r in ours["middle"]} == {3}
     yield ("In the middle setting the program finds all three shops in {} of {} markets, and with "
@@ -410,6 +454,11 @@ def use_and_data():
 
 
 def learned_and_limits():
+    easy_ones = [n for n in report.METHODS if n not in report.TOLD_NOTHING and n != "Mixture"]
+    yield ("At first I compared the program with {} standard methods only, and it was never "
+           "behind.", WORDS[len(easy_ones)])
+    for columns, _ in report.opponent_medians(RESULTS).values():
+        assert columns["never-together"][0] >= max(columns[n][0] for n in easy_ones)
     yield ("Measured, the shops explain {}% of a typical friendship.",
            percent(median(group("friends at first sight"), "explained")))
     classes = report.grouped(rows("chance_sizes", data="shuffled"), "least").values()
@@ -425,7 +474,7 @@ def learned_and_limits():
     mix = pair("Organic Baby Spinach", "Trail Mix")
     assert mix["kind"] == "rivals"
     yield ("Organic baby spinach and a trail mix are rivals for the program ({} times together, {} "
-           "expected)", mix["together"], f"{mix['with_shops']:.0f}")
+           "expected with the shops known)", mix["together"], f"{mix['with_shops']:.0f}")
     few, many = 6, 100
     yield ("the expected numbers are too high: by {}% for {} products in baskets of two, by {}% "
            "for {} products.", percent(too_high(few)), few, percent(too_high(many)), many)
@@ -570,10 +619,16 @@ def test_the_table_of_files_names_every_module():
 
 def test_links_and_images():
     links = re.findall(r"(!?)\[([^\]]*)\]\(([^)]*)\)", README)
+    links += re.findall(r"()\[(!\[[^\]]*\]\([^)]*\))\]\(([^)]*)\)", README)  # a picture as a link
     assert len(links) > 8
     for image, alt, target in links:
-        if not target.startswith("https://"):
-            assert (ROOT / target).exists(), target
+        if target.startswith("#"):
+            titles = re.findall(r"^#+ (.*)$", README, re.MULTILINE)
+            assert target[1:] in {
+                re.sub(r"[^\w -]", "", t.lower()).replace(" ", "-") for t in titles
+            }
+        elif not target.startswith("https://"):
+            assert linked_file(target).exists(), target
         assert alt.strip() or not image, target
 
 

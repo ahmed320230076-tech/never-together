@@ -1,8 +1,12 @@
-"""Standard methods on the same made-up baskets. Each one is TOLD the true number of shops.
+"""Standard methods on the same made-up baskets. Most are TOLD the true number of shops.
 
-The finder of the package ("never-together") is told nothing. All methods get the same baskets,
-without products that were never sold and without empty baskets (co-clustering fails on them). So
-for it alone there is something to say about the number of shops: did it find the right one?
+Two are told nothing: the finder of the package ("never-together"), and a plain mixture that
+chooses the number itself. For them there is one more thing to say: did they find the right
+number? All methods get the same baskets, without products that were never sold and without
+empty baskets (co-clustering fails on them).
+
+The plain mixture is the closest relative of the finder. It uses the same formulas (shops.mixture),
+but it fits all groups at once and never asks whether a product is sold on one side only.
 """
 
 import numpy as np
@@ -15,7 +19,7 @@ import common
 import planted
 from nevertogether.baskets import sales
 from nevertogether.market import Truth, market
-from nevertogether.shops import find_shops, place
+from nevertogether.shops import find_shops, mixture, place
 
 NAME = "opponents"
 FILES = {
@@ -46,6 +50,9 @@ COMPONENTS = 20
 PASSES = 100
 QUICK_PASSES = 5
 EVERY, SETTLED = 10, 0.01
+# The plain mixture: random starts, and rounds for each. The likeliest result counts.
+STARTS, ROUNDS = 10, 100
+MOST_GROUPS, STARTS_EACH = 8, 3  # when it has to choose the number of groups itself
 
 
 def jobs(quick):
@@ -77,6 +84,38 @@ def co_clustering(B, shops):
     return SpectralCoclustering(shops, random_state=0).fit(B).row_labels_
 
 
+def log_likelihood(B, theta, shares):
+    """How likely the baskets are under a mixture, as a logarithm."""
+    L = B @ np.log(theta).T + np.log(shares)
+    top = L.max(axis=1, keepdims=True)
+    return float((top[:, 0] + np.log(np.exp(L - top).sum(axis=1))).sum())
+
+
+def plain_mixture(B, groups, starts=STARTS):
+    """(log-likelihood, group of every basket) of the likeliest of several fits."""
+    fits = []
+    for seed in range(starts):
+        start = np.random.default_rng(seed).dirichlet([0.3] * groups, B.shape[0])
+        R, theta, shares = mixture(B, start.astype(np.float32), ROUNDS)
+        fits.append((log_likelihood(B, theta, shares), R.argmax(axis=1)))
+    return max(fits, key=lambda fit: fit[0])
+
+
+def mixture_by_bic(B):
+    """(group of every basket, number of groups): the number with the smallest BIC.
+
+    BIC = (free numbers of the model) log(baskets) - 2 log-likelihood (Schwarz 1978).
+    """
+    baskets, products = B.shape
+    found = []
+    for groups in range(1, MOST_GROUPS + 1):
+        likely, label = plain_mixture(B, groups, STARTS_EACH)
+        free = groups * (products - 1) + groups - 1
+        found.append((free * np.log(baskets) - 2 * likely, groups, label))
+    _, groups, label = min(found, key=lambda one: one[0])
+    return label, groups
+
+
 def never_together(B):
     """(the shop of every basket, the number of shops it has found by itself)."""
     found = find_shops(B)
@@ -91,6 +130,8 @@ def methods(B, shops, passes):
     yield "topic model, one topic for a basket", topic_model(B, shops, passes, prior=0.05), None
     yield "co-clustering", co_clustering(B, shops), None
     yield "co-clustering, rare products count more", co_clustering(rare_count_more(B), shops), None
+    yield "mixture", plain_mixture(B, shops)[1], None
+    yield "mixture, number by BIC", *mixture_by_bic(B)
     yield "never-together", *never_together(B)
 
 

@@ -5,8 +5,9 @@ it learned is tried on baskets it did not see: a basket should not hold own prod
 Every cut that was tried, accepted or not, is tried on new baskets in the same way. As a control,
 baskets in which nothing goes together are cut by force: what does a worthless cut score?
 
-Then: what kind of baskets does each shop have, and in which aisles are its own products? And a
-best-seller is hidden from the finder, to see in which shops it turns up again.
+Then: what kind of baskets does each shop have, and in which aisles are its own products? A
+best-seller is hidden from the finder, to see in which shops it turns up again. And all organic
+products are taken out: are the shops only people who buy organic food, and people who do not?
 """
 
 import numpy as np
@@ -42,6 +43,9 @@ FILES = {
     "shop_facts.csv": "shop baskets median_products one_product own no_own".split(),
     "aisles.csv": "aisle judged shop own".split(),
     "hidden.csv": "product shops shop baskets held".split(),
+    "organic.csv": (
+        "shop own own_organic sold sold_organic hidden shops baskets same own_again".split()
+    ),
 }
 RULES = {
     "halves": {},
@@ -226,6 +230,35 @@ def hidden(B, names, rank):
     return rows
 
 
+def without_organic(B, names, shop, owner, shops):
+    """organic.csv: the shops with every organic product taken out, found again.
+
+    `shop`: the shop of every basket when nothing is hidden. The last three numbers of a row: the
+    baskets of this shop that still hold something, how many of them are in the matching new
+    shop, and what share of the sales of its hidden own products is there (the typical product).
+    """
+    organic = np.array(["organic" in name.lower() for name in names])
+    rest = B[:, np.flatnonzero(~organic)]
+    again = find_shops(rest)
+    left = np.diff(rest.indptr) > 0
+    new = place(again, rest).argmax(axis=1)
+    both = np.zeros((shops, len(again.shares)), np.int64)
+    np.add.at(both, (shop[left], new[left]), 1)
+    match = dict(zip(*linear_sum_assignment(both, maximize=True)))
+    rows = []
+    for k in range(shops):
+        own, sold = owner == k, sales(B[shop == k])
+        there = left & (new == match.get(k, -1))  # -1: fewer shops than before
+        n, back = (sales(B[part])[own & organic] for part in (left, there))
+        rows.append(
+            (k, int(own.sum()), int(np.sum(own & organic)), int(sold.sum()))
+            + (int(sold[organic].sum()), int(organic.sum()), len(again.shares))
+            + (int(np.sum(left & (shop == k))), int(np.sum(there & (shop == k))))
+            + (median(back[n > 0] / n[n > 0]),)
+        )
+    return rows
+
+
 def finder_runs(B, names, setting, seed, files):
     """Add to `files` what the finder finds in the baskets of one job."""
     owners = []
@@ -249,6 +282,7 @@ def finder_runs(B, names, setting, seed, files):
             what = (shop, owner, len(found.shares))
             files["shop_facts.csv"] = shop_facts(learn, *what)
             files["aisles.csv"] = aisle_rows(learn, aisles(names), *what)
+            files["organic.csv"] = without_organic(learn, names, *what)
     if len(owners) == 2:
         files["agreement.csv"] = [(setting, seed, *agreement(*owners))]
 

@@ -263,13 +263,15 @@ def test_out_takes_the_place_of_the_old_file_only_when_complete(tmp_path, monkey
     seen = []
 
     def stop(data, table_, n):
-        seen.append((path.read_text(encoding="utf-8"), len(names_of(tmp_path))))
+        seen.append((path.read_text(encoding="utf-8"), names_of(tmp_path)))
         raise KeyboardInterrupt
 
     monkeypatch.setattr(report, "_row", stop)
     with pytest.raises(KeyboardInterrupt):
         save_csv(path, DATA, table)
-    assert seen == [("old\n", 2)]  # while it is written: the old file, and the new one beside it
+    # While it is written: the old file, and the new one beside it. Its name does not grow with
+    # that of the file, so a long name that can be written is written.
+    assert seen == [("old\n", [f"nevertogether-{os.getpid()}.part", "pairs.csv"])]
     assert names_of(tmp_path) == ["pairs.csv"] and path.read_text(encoding="utf-8") == "old\n"
     with pytest.raises(KeyboardInterrupt):
         save_csv(tmp_path / "new.csv", DATA, table)
@@ -281,7 +283,7 @@ def test_out_takes_the_place_of_the_old_file_only_when_complete(tmp_path, monkey
 
 def test_a_file_of_someone_else_beside_out_is_left_alone(tmp_path):
     path = tmp_path / "pairs.csv"
-    other = tmp_path / f"pairs.csv.{os.getpid()}.part"
+    other = tmp_path / f"nevertogether-{os.getpid()}.part"
     other.write_text("not mine\n", encoding="utf-8")
     with pytest.raises(FileExistsError):
         save_csv(path, DATA, table_of(["rivals"]))
@@ -298,7 +300,7 @@ def test_csv_has_the_judged_pairs_only(tmp_path):
     table = judge(data.B, popular(data.B, 4))
     path = tmp_path / "pairs.csv"
     written = save_csv(path, data, table)
-    with open(path, newline="", encoding="utf-8") as file:
+    with open(path, newline="", encoding="utf-8-sig") as file:
         rows = list(csv.DictReader(file))
     assert written == len(rows) == int(np.sum(table["kind"] != "neither")) > 0
     assert {"p0", "p1", "friends"} <= {value for row in rows for value in row.values()}
@@ -313,7 +315,7 @@ def test_the_numbers_in_the_csv(tmp_path):
     new = (("neither", "friends"), 0, 1, 9, 2, 3)
     table = table_with(("neither", 0, 1, 1, 2, 3), ("rivals", 1, 0, 4, 55.5, 6.25), new)
     assert save_csv(path, DATA, table) == 2
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = path.read_text(encoding="utf-8-sig").splitlines()
     assert lines == [
         "product_a,product_b,together,expected,with_shops,first_sight,kind",
         "p1,p0,4,55.5,6.25,strangers,rivals",
